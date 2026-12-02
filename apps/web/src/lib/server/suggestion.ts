@@ -1,0 +1,57 @@
+import { evaluate, getLunarDay, pick, reasonsFor, shuffle } from '@angiday/engine';
+import type { Context, Dish, Meal } from '@angiday/engine';
+import type { WeatherResult } from './weather';
+
+type DishData = Omit<Dish, 'restaurant'>;
+interface RestaurantData { id: string; name: string; rating: number; reviewCount: number | null; lat: number | null; lng: number | null; verified: boolean }
+interface Selection { dishId: string; restaurantId: string; seed: number }
+export interface SuggestionData {
+  anchor: { name: string; lat: number; lng: number } | null;
+  settings: Context['settings']; history: Context['history']; dishes: DishData[];
+  restaurants: RestaurantData[]; links: { dishId: string; restaurantId: string }[]; selection: Selection | null;
+}
+export interface SuggestionRepository {
+  load(userId: string, meal: Meal, localDate: string): Promise<SuggestionData>;
+  save(userId: string, meal: Meal, localDate: string, selection: Selection): Promise<void>;
+}
+interface Options { repository: SuggestionRepository; weather: { get(lat: number, lng: number): Promise<WeatherResult> }; now?: () => Date }
+export class SuggestionError extends Error { constructor(public code: string) { super(code); } }
+function localDay(date: Date): string { return new Date(date.getTime() + 7 * 3_600_000).toISOString().slice(0, 10); }
+function seedFor(input: string): number { let h = 2166136261; for (let i = 0; i < input.length; i++) h = Math.imul(h ^ input.charCodeAt(i), 16777619); return h >>> 0; }
+function distance(lat1: number, lng1: number, lat2: number, lng2: number): number {
+  const toRad = Math.PI / 180, dLat = (lat2 - lat1) * toRad, dLng = (lng2 - lng1) * toRad;
+  const a = Math.sin(dLat / 2) ** 2 + Math.cos(lat1 * toRad) * Math.cos(lat2 * toRad) * Math.sin(dLng / 2) ** 2;
+  return Math.round(12_742_000 * Math.asin(Math.sqrt(Math.min(1, a))));
+}
+export function createSuggestionService({ repository, weather, now = () => new Date() }: Options) {
+  async function generate(userId: string, meal: Meal, change: boolean) {
+    const time = now(), day = localDay(time), data = await repository.load(userId, meal, day);
+    if (!data.anchor) throw new SuggestionError('anchor_missing');
+    const anchor = data.anchor, forecast = await weather.get(anchor.lat, anchor.lng), lunar = getLunarDay(time);
+    const available = data.restaurants.filter(r => r.verified && r.lat !== null && r.lng !== null && r.rating >= data.settings.minRating && r.reviewCount !== null && r.reviewCount >= data.settings.minReviews);
+    const chosenRestaurants = new Map<string, RestaurantData>();
+    const dishes: Dish[] = [];
+    for (const dish of data.dishes) {
+      const candidates = available.filter(r => data.links.some(l => l.dishId === dish.id && l.restaurantId === r.id));
+      candidates.sort((a, b) => distance(anchor.lat, anchor.lng, a.lat!, a.lng!) - distance(anchor.lat, anchor.lng, b.lat!, b.lng!) || a.id.localeCompare(b.id));
+      const r = candidates[0]; if (!r) continue;
+      chosenRestaurants.set(dish.id, r);
+      dishes.push({ ...dish, restaurant: { name: r.name, rating: r.rating, reviewCount: r.reviewCount, distanceM: distance(anchor.lat, anchor.lng, r.lat!, r.lng!) } });
+    }
+    const ctx: Context = { dishes, meal, weather: forecast.weather, temperatureC: forecast.temperature, lunar: lunar.day === 1 ? 'mung1' : lunar.day === 15 ? 'ram' : 'thuong', settings: data.settings, history: data.history, anchors: { home: anchor.name, work: anchor.name } };
+    const defaultSeed = seedFor(`${userId}:${day}:${meal}`);
+    const eligible = evaluate(ctx).filter(x => !x.drop);
+    const existing = data.selection && eligible.find(x => x.d.id === data.selection!.dishId && chosenRestaurants.get(x.d.id)?.id === data.selection!.restaurantId);
+    let current = existing || pick(ctx, defaultSeed).sel;
+    let seed = existing && data.selection ? data.selection.seed : defaultSeed;
+    if (change && current) {
+      const result = shuffle(ctx, current.d.id, seed); current = result.sel; seed = result.seed >>> 0;
+      if (current) await repository.save(userId, meal, day, { dishId: current.d.id, restaurantId: chosenRestaurants.get(current.d.id)!.id, seed });
+    }
+    if (!current) return { suggestion: null, weather: { category: forecast.weather, temperatureC: forecast.temperature, fallback: forecast.fallback } };
+    const restaurant = chosenRestaurants.get(current.d.id)!;
+    const destination = `${restaurant.lat},${restaurant.lng}`;
+    return { suggestion: { dish: { id: current.d.id, name: current.d.name }, restaurant: { id: restaurant.id, name: restaurant.name, rating: restaurant.rating, reviewCount: restaurant.reviewCount, distanceM: current.d.restaurant.distanceM }, reasons: reasonsFor(current, ctx), maps: { google: `https://www.google.com/maps/dir/?api=1&destination=${destination}`, apple: `https://maps.apple.com/?daddr=${destination}` } }, weather: { category: forecast.weather, temperatureC: forecast.temperature, fallback: forecast.fallback } };
+  }
+  return { get: (userId: string, meal: Meal) => generate(userId, meal, false), shuffle: (userId: string, meal: Meal) => generate(userId, meal, true) };
+}

@@ -48,8 +48,11 @@ export function shuffle(ctx: Context, currentId: string | null, seed: number): S
 }
 export function reasonsFor(x: EvalResult, ctx: Context): string[] {
   const d = x.d, w = weather[ctx.weather], R: string[] = [];
-  if (x.wb > 0) R.push(ctx.weather === 'mua' ? `Trời mưa ${w.t}°C: ưu tiên món nóng, ấm bụng.` : ctx.weather === 'nong' ? `Trời nắng ${w.t}°C: ưu tiên món mát, nhẹ bụng.` : `Trời dịu ${w.t}°C: hợp với món này.`);
-  else R.push(`${w.txt}: món này vẫn phù hợp, không bị trừ điểm nặng.`);
+  const temp = ctx.temperatureC === undefined ? w.t : ctx.temperatureC;
+  const suffix = temp === null ? '' : ` ${temp}°C`;
+  const weatherText = ctx.temperatureC === undefined ? w.txt : (ctx.weather === 'mua' ? 'Mưa' : ctx.weather === 'nong' ? 'Nắng' : 'Dịu mát') + suffix;
+  if (x.wb > 0) R.push(ctx.weather === 'mua' ? `Trời mưa${suffix}: ưu tiên món nóng, ấm bụng.` : ctx.weather === 'nong' ? `Trời nắng${suffix}: ưu tiên món mát, nhẹ bụng.` : `Trời dịu${suffix}: hợp với món này.`);
+  else R.push(`${weatherText}: món này vẫn phù hợp, không bị trừ điểm nặng.`);
   if (ctx.lunar === 'mung1') R.push(d.veg ? 'Mùng 1 âm: món chay được cộng điểm, đồng thời đã loại thịt vịt và thịt chó.' : 'Mùng 1 âm: đã loại thịt vịt và thịt chó khỏi danh sách.');
   else if (ctx.lunar === 'ram') R.push(d.veg ? 'Rằm: món chay được ưu tiên.' : 'Rằm: ưu tiên món chay nếu có, món này chưa phải chay nên điểm thấp hơn.');
   else R.push('Ngày thường: không có kiêng kỵ theo ngày âm lịch.');
@@ -63,6 +66,10 @@ export function reasonsFor(x: EvalResult, ctx: Context): string[] {
 }
 export function shortWhy(x: EvalResult, ctx: Context): string {
   if (ctx.lunar !== 'thuong' && x.d.veg) return (ctx.lunar === 'mung1' ? 'Mùng 1 âm' : 'Rằm') + ' · món chay thanh tịnh';
-  if (x.wb > 0) return ctx.weather === 'mua' ? 'Trời mưa 24°C · món nóng ấm bụng' : ctx.weather === 'nong' ? 'Nắng 35°C · món mát nhẹ bụng' : 'Trời dịu 28°C · hợp thời tiết';
+  if (x.wb > 0) {
+    const temperature = ctx.temperatureC === undefined ? weather[ctx.weather].t : ctx.temperatureC;
+    const suffix = temperature === null ? '' : ` ${temperature}°C`;
+    return ctx.weather === 'mua' ? `Trời mưa${suffix} · món nóng ấm bụng` : ctx.weather === 'nong' ? `Nắng${suffix} · món mát nhẹ bụng` : `Trời dịu${suffix} · hợp thời tiết`;
+  }
   return 'Không lặp món ' + (ctx.settings.window === 7 ? 'trong tuần' : 'trong tháng');
 }
