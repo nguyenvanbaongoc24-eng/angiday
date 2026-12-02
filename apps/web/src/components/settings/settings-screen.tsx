@@ -288,7 +288,7 @@ export function SettingsScreen({
                     <Chip
                       key={tag}
                       selected={settings.avoid.includes(tag)}
-                      onClick={() => toggleAvoid(tag)}
+                      onToggle={() => toggleAvoid(tag)}
                     >
                       {AVOID_LABELS[tag]}
                     </Chip>

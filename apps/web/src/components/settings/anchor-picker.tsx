@@ -142,7 +142,7 @@ export function AnchorPicker({
               size="sm"
               disabled={!consentGranted || searching}
               onClick={() => void handleSearch()}
-              aria-label={`Tra địa chỉ cho ${title}`}
+              aria-label={`Tìm địa chỉ cho ${title}`}
               className="shrink-0"
             >
               <Search className="h-3.5 w-3.5" aria-hidden="true" />
