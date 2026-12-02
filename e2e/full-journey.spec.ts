@@ -120,6 +120,14 @@ test.describe('A3.1 Full user journey & accessibility verification', () => {
       await page.emulateMedia({ reducedMotion: 'reduce' });
       await page.setViewportSize({ width: vp.width, height: vp.height });
 
+      const consoleErrors: string[] = [];
+      page.on('console', (msg) => {
+        if (msg.type() === 'error') consoleErrors.push(msg.text());
+      });
+      page.on('pageerror', (err) => {
+        consoleErrors.push(err.message);
+      });
+
       for (const route of ROUTES) {
         await page.goto(route, { waitUntil: 'networkidle' });
 
@@ -145,6 +153,8 @@ test.describe('A3.1 Full user journey & accessibility verification', () => {
           ).toEqual([]);
         }
       }
+
+      expect(consoleErrors, `console errors at ${vp.name}px`).toEqual([]);
     });
   }
 });
