@@ -41,8 +41,19 @@ test.describe('A1.2 Lockscreen preview + theme editor (/design#lockscreen-sectio
     await bigBtn.click();
     await expect(bigBtn).toHaveAttribute('aria-pressed', 'true');
 
-    // Shuffle dish inside lockscreen preview
+    // ThemeTuner blur = 0 and blur = 40 assertions on rendered notification card
     const preview = section.getByLabel('Màn hình khóa xem trước trong ứng dụng');
+    const notifCard = preview.locator('article');
+    const blurSlider = section.getByRole('slider').first();
+    await blurSlider.focus();
+    await page.keyboard.press('Home');
+    await expect(blurSlider).toHaveAttribute('aria-valuenow', '0');
+    await expect(notifCard).toHaveCSS('backdrop-filter', /blur\(0px\)/);
+    await page.keyboard.press('End');
+    await expect(blurSlider).toHaveAttribute('aria-valuenow', '40');
+    await expect(notifCard).toHaveCSS('backdrop-filter', /blur\(40px\)/);
+
+    // Shuffle dish inside lockscreen preview
     await expect(preview.getByText('Bún riêu cua')).toBeVisible();
     await preview.getByRole('button', { name: 'Đổi món khác' }).click();
     await expect(preview.getByText('Cơm tấm sườn bì chả')).toBeVisible();
