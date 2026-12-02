@@ -1,0 +1,606 @@
+{
+  "avoid": {
+    "thitcho": "Thịt chó",
+    "vit": "Thịt vịt",
+    "haisan": "Hải sản & cá",
+    "cay": "Đồ cay",
+    "noitang": "Nội tạng",
+    "thitbo": "Thịt bò"
+  },
+  "dishes": [
+    {
+      "id": "phobo",
+      "name": "Phở bò tái nạm",
+      "meals": [
+        "sang",
+        "trua"
+      ],
+      "temp": "nong",
+      "is_veg": false,
+      "avoid_tags": [
+        "thitbo"
+      ],
+      "illustration": {
+        "kind": "bowl",
+        "palette": [
+          "#f59e0b",
+          "#b45309",
+          "#f8fafc",
+          "#f2c879",
+          "#7c2d12"
+        ]
+      },
+      "restaurant": {
+        "name": "Phở Lệ Nhà",
+        "area": "Quận 1",
+        "rating": 4.6,
+        "review_count": 812,
+        "demo_distance_m": 280
+      }
+    },
+    {
+      "id": "chaosuon",
+      "name": "Cháo sườn trứng bắc thảo",
+      "meals": [
+        "sang"
+      ],
+      "temp": "nong",
+      "is_veg": false,
+      "avoid_tags": [],
+      "illustration": {
+        "kind": "bowl",
+        "palette": [
+          "#14b8a6",
+          "#0f766e",
+          "#f1f5f9",
+          "#e7dcc2",
+          "#475569"
+        ]
+      },
+      "restaurant": {
+        "name": "Cháo Bà Tư",
+        "area": "Quận 3",
+        "rating": 4.5,
+        "review_count": 326,
+        "demo_distance_m": 420
+      }
+    },
+    {
+      "id": "xoiga",
+      "name": "Xôi gà xé hành phi",
+      "meals": [
+        "sang"
+      ],
+      "temp": "tt",
+      "is_veg": false,
+      "avoid_tags": [],
+      "illustration": {
+        "kind": "plate",
+        "palette": [
+          "#fbbf24",
+          "#d97706",
+          "#f8fafc",
+          "#fde68a",
+          "#92400e"
+        ]
+      },
+      "restaurant": {
+        "name": "Xôi Cô Hai",
+        "area": "Quận 1",
+        "rating": 4.3,
+        "review_count": 210,
+        "demo_distance_m": 150
+      }
+    },
+    {
+      "id": "banhmi",
+      "name": "Bánh mì chả trứng",
+      "meals": [
+        "sang"
+      ],
+      "temp": "tt",
+      "is_veg": false,
+      "avoid_tags": [],
+      "illustration": {
+        "kind": "plate",
+        "palette": [
+          "#fb923c",
+          "#c2410c",
+          "#f8fafc",
+          "#f5c26b",
+          "#65a30d"
+        ]
+      },
+      "restaurant": {
+        "name": "Bánh Mì Hẻm 35",
+        "area": "Quận 1",
+        "rating": 4.4,
+        "review_count": 1240,
+        "demo_distance_m": 90
+      }
+    },
+    {
+      "id": "bunrieu",
+      "name": "Bún riêu cua",
+      "meals": [
+        "sang",
+        "trua"
+      ],
+      "temp": "nong",
+      "is_veg": false,
+      "avoid_tags": [
+        "haisan"
+      ],
+      "illustration": {
+        "kind": "bowl",
+        "palette": [
+          "#f43f5e",
+          "#9f1239",
+          "#f8fafc",
+          "#f08a6b",
+          "#65a30d"
+        ]
+      },
+      "restaurant": {
+        "name": "Bún Riêu Cô Liên",
+        "area": "Quận 3",
+        "rating": 4.4,
+        "review_count": 540,
+        "demo_distance_m": 600
+      }
+    },
+    {
+      "id": "hutieu",
+      "name": "Hủ tiếu Nam Vang",
+      "meals": [
+        "sang"
+      ],
+      "temp": "nong",
+      "is_veg": false,
+      "avoid_tags": [
+        "noitang",
+        "haisan"
+      ],
+      "illustration": {
+        "kind": "bowl",
+        "palette": [
+          "#38bdf8",
+          "#0369a1",
+          "#f8fafc",
+          "#f3e3b3",
+          "#be123c"
+        ]
+      },
+      "restaurant": {
+        "name": "Hủ Tiếu Gánh",
+        "area": "Quận 5",
+        "rating": 3.8,
+        "review_count": 95,
+        "demo_distance_m": 380
+      }
+    },
+    {
+      "id": "banhcuon",
+      "name": "Bánh cuốn nóng",
+      "meals": [
+        "sang"
+      ],
+      "temp": "mat",
+      "is_veg": false,
+      "avoid_tags": [],
+      "illustration": {
+        "kind": "plate",
+        "palette": [
+          "#a78bfa",
+          "#6d28d9",
+          "#f8fafc",
+          "#f4efe2",
+          "#7c2d12"
+        ]
+      },
+      "restaurant": {
+        "name": "Bánh Cuốn Thanh Vân",
+        "area": "Quận 1",
+        "rating": 4.5,
+        "review_count": 410,
+        "demo_distance_m": 520
+      }
+    },
+    {
+      "id": "comtam",
+      "name": "Cơm tấm sườn bì chả",
+      "meals": [
+        "trua"
+      ],
+      "temp": "tt",
+      "is_veg": false,
+      "avoid_tags": [],
+      "illustration": {
+        "kind": "plate",
+        "palette": [
+          "#fb7185",
+          "#be123c",
+          "#f8fafc",
+          "#fdf6e3",
+          "#92400e"
+        ]
+      },
+      "restaurant": {
+        "name": "Cơm Tấm Ba Ghiền",
+        "area": "Quận 1",
+        "rating": 4.6,
+        "review_count": 1530,
+        "demo_distance_m": 350
+      }
+    },
+    {
+      "id": "bunchat",
+      "name": "Bún chả Hà Nội",
+      "meals": [
+        "trua"
+      ],
+      "temp": "tt",
+      "is_veg": false,
+      "avoid_tags": [],
+      "illustration": {
+        "kind": "bowl",
+        "palette": [
+          "#f59e0b",
+          "#b45309",
+          "#f8fafc",
+          "#8b5a2b",
+          "#4d7c0f"
+        ]
+      },
+      "restaurant": {
+        "name": "Bún Chả Phố Cổ",
+        "area": "Quận 3",
+        "rating": 4.5,
+        "review_count": 902,
+        "demo_distance_m": 410
+      }
+    },
+    {
+      "id": "comga",
+      "name": "Cơm gà xối mỡ",
+      "meals": [
+        "trua"
+      ],
+      "temp": "tt",
+      "is_veg": false,
+      "avoid_tags": [],
+      "illustration": {
+        "kind": "plate",
+        "palette": [
+          "#facc15",
+          "#a16207",
+          "#f8fafc",
+          "#fef3c7",
+          "#b45309"
+        ]
+      },
+      "restaurant": {
+        "name": "Cơm Gà Cô Ba",
+        "area": "Quận 1",
+        "rating": 4.3,
+        "review_count": 262,
+        "demo_distance_m": 240
+      }
+    },
+    {
+      "id": "bunthitnuong",
+      "name": "Bún thịt nướng chả giò",
+      "meals": [
+        "trua"
+      ],
+      "temp": "mat",
+      "is_veg": false,
+      "avoid_tags": [],
+      "illustration": {
+        "kind": "bowl",
+        "palette": [
+          "#4ade80",
+          "#15803d",
+          "#f8fafc",
+          "#f1f5f9",
+          "#92400e"
+        ]
+      },
+      "restaurant": {
+        "name": "Bún Thịt Nướng Chị Tư",
+        "area": "Quận 10",
+        "rating": 4.4,
+        "review_count": 480,
+        "demo_distance_m": 300
+      }
+    },
+    {
+      "id": "comchay",
+      "name": "Cơm chay thập cẩm",
+      "meals": [
+        "trua",
+        "toi"
+      ],
+      "temp": "tt",
+      "is_veg": true,
+      "avoid_tags": [],
+      "illustration": {
+        "kind": "plate",
+        "palette": [
+          "#86efac",
+          "#166534",
+          "#f8fafc",
+          "#fef9c3",
+          "#15803d"
+        ]
+      },
+      "restaurant": {
+        "name": "Chay Tịnh Tâm",
+        "area": "Quận 3",
+        "rating": 4.7,
+        "review_count": 231,
+        "demo_distance_m": 700
+      }
+    },
+    {
+      "id": "goicuon",
+      "name": "Gỏi cuốn tôm thịt, bún",
+      "meals": [
+        "trua"
+      ],
+      "temp": "mat",
+      "is_veg": false,
+      "avoid_tags": [
+        "haisan"
+      ],
+      "illustration": {
+        "kind": "plate",
+        "palette": [
+          "#2dd4bf",
+          "#0f766e",
+          "#f8fafc",
+          "#fcd9b6",
+          "#16a34a"
+        ]
+      },
+      "restaurant": {
+        "name": "Gỏi Cuốn Cô Mai",
+        "area": "Quận 1",
+        "rating": 4.5,
+        "review_count": 371,
+        "demo_distance_m": 460
+      }
+    },
+    {
+      "id": "miquang",
+      "name": "Mì Quảng gà",
+      "meals": [
+        "trua"
+      ],
+      "temp": "nong",
+      "is_veg": false,
+      "avoid_tags": [],
+      "illustration": {
+        "kind": "bowl",
+        "palette": [
+          "#fbbf24",
+          "#b45309",
+          "#f8fafc",
+          "#f6c85f",
+          "#16a34a"
+        ]
+      },
+      "restaurant": {
+        "name": "Mì Quảng Nhà Bè",
+        "area": "Quận 4",
+        "rating": 4.4,
+        "review_count": 298,
+        "demo_distance_m": 530
+      }
+    },
+    {
+      "id": "lauthai",
+      "name": "Lẩu Thái hải sản",
+      "meals": [
+        "toi"
+      ],
+      "temp": "nong",
+      "is_veg": false,
+      "avoid_tags": [
+        "haisan",
+        "cay"
+      ],
+      "illustration": {
+        "kind": "bowl",
+        "palette": [
+          "#ef4444",
+          "#991b1b",
+          "#f8fafc",
+          "#f97316",
+          "#fde047"
+        ]
+      },
+      "restaurant": {
+        "name": "Lẩu Thái Bangkok",
+        "area": "Quận 1",
+        "rating": 4.6,
+        "review_count": 760,
+        "demo_distance_m": 1100
+      }
+    },
+    {
+      "id": "bundau",
+      "name": "Bún đậu mắm tôm",
+      "meals": [
+        "toi"
+      ],
+      "temp": "tt",
+      "is_veg": false,
+      "avoid_tags": [
+        "haisan"
+      ],
+      "illustration": {
+        "kind": "plate",
+        "palette": [
+          "#a3e635",
+          "#4d7c0f",
+          "#f8fafc",
+          "#fde68a",
+          "#65a30d"
+        ]
+      },
+      "restaurant": {
+        "name": "Bún Đậu Hẻm Nhỏ",
+        "area": "Quận 3",
+        "rating": 4.4,
+        "review_count": 684,
+        "demo_distance_m": 520
+      }
+    },
+    {
+      "id": "bunmangvit",
+      "name": "Bún măng vịt",
+      "meals": [
+        "toi",
+        "trua"
+      ],
+      "temp": "nong",
+      "is_veg": false,
+      "avoid_tags": [
+        "vit"
+      ],
+      "illustration": {
+        "kind": "bowl",
+        "palette": [
+          "#f59e0b",
+          "#92400e",
+          "#f8fafc",
+          "#e7c27d",
+          "#a16207"
+        ]
+      },
+      "restaurant": {
+        "name": "Bún Vịt Bà Sáu",
+        "area": "Quận 5",
+        "rating": 4.5,
+        "review_count": 304,
+        "demo_distance_m": 650
+      }
+    },
+    {
+      "id": "banhxeo",
+      "name": "Bánh xèo miền Tây",
+      "meals": [
+        "toi"
+      ],
+      "temp": "tt",
+      "is_veg": false,
+      "avoid_tags": [
+        "haisan"
+      ],
+      "illustration": {
+        "kind": "plate",
+        "palette": [
+          "#fde047",
+          "#ca8a04",
+          "#f8fafc",
+          "#fbbf24",
+          "#16a34a"
+        ]
+      },
+      "restaurant": {
+        "name": "Bánh Xèo Cô Út",
+        "area": "Quận 10",
+        "rating": 4.4,
+        "review_count": 391,
+        "demo_distance_m": 800
+      }
+    },
+    {
+      "id": "launam",
+      "name": "Lẩu nấm chay",
+      "meals": [
+        "toi"
+      ],
+      "temp": "nong",
+      "is_veg": true,
+      "avoid_tags": [],
+      "illustration": {
+        "kind": "bowl",
+        "palette": [
+          "#c084fc",
+          "#6b21a8",
+          "#f8fafc",
+          "#f5e6c8",
+          "#78350f"
+        ]
+      },
+      "restaurant": {
+        "name": "Nấm Xanh",
+        "area": "Quận 3",
+        "rating": 4.6,
+        "review_count": 214,
+        "demo_distance_m": 900
+      }
+    },
+    {
+      "id": "bonuong",
+      "name": "Bò nướng lá lốt",
+      "meals": [
+        "toi"
+      ],
+      "temp": "tt",
+      "is_veg": false,
+      "avoid_tags": [
+        "thitbo"
+      ],
+      "illustration": {
+        "kind": "plate",
+        "palette": [
+          "#f87171",
+          "#b91c1c",
+          "#f8fafc",
+          "#78350f",
+          "#4d7c0f"
+        ]
+      },
+      "restaurant": {
+        "name": "Nướng Lá Lốt 79",
+        "area": "Quận 1",
+        "rating": 4.5,
+        "review_count": 312,
+        "demo_distance_m": 500
+      }
+    },
+    {
+      "id": "canhchua",
+      "name": "Cơm canh chua cá lóc",
+      "meals": [
+        "toi",
+        "trua"
+      ],
+      "temp": "mat",
+      "is_veg": false,
+      "avoid_tags": [
+        "haisan"
+      ],
+      "illustration": {
+        "kind": "bowl",
+        "palette": [
+          "#34d399",
+          "#047857",
+          "#f8fafc",
+          "#f6b26b",
+          "#4d7c0f"
+        ]
+      },
+      "restaurant": {
+        "name": "Cơm Nhà Miền Tây",
+        "area": "Quận 4",
+        "rating": 4.5,
+        "review_count": 268,
+        "demo_distance_m": 430
+      }
+    }
+  ]
+}
