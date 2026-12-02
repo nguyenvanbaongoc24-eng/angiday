@@ -1,5 +1,9 @@
 # Angiday – Hồ sơ bàn giao cho AG (Antigravity) và Codex
 
+## Development
+
+Install Node.js 24 and pnpm 11.25.0, then run `pnpm install` and `pnpm --filter @angiday/web dev`. Run `pnpm lint`, `pnpm typecheck`, `pnpm test`, and `pnpm build` before opening a PR. Copy `.env.example` to `.env.local` when configuration is needed; never commit secrets.
+
 ## Gói này có gì
 
 | File | Dành cho | Nội dung |
