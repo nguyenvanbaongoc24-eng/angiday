@@ -1,3 +1,5 @@
-export default function Home() {
-  return <main><h1>Angiday</h1><p>Hôm nay ăn gì?</p></main>;
+import { HomeScreen } from '../components/home';
+
+export default function HomePage() {
+  return <HomeScreen />;
 }
