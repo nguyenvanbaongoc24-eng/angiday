@@ -34,6 +34,7 @@ import {
   useToast,
 } from '../ui';
 import { LockscreenShowcase } from './lockscreen-showcase';
+import { PwaShowcase } from './pwa-showcase';
 
 type MealValue = 'sang' | 'trua' | 'toi';
 type WeatherValue = 'nong' | 'mua' | 'mat';
@@ -455,6 +456,7 @@ export function DesignShowcase() {
         </section>
 
         <LockscreenShowcase />
+        <PwaShowcase />
       </main>
 
       <Toast
