@@ -22,6 +22,12 @@ describe('settings and anchors API', () => {
     expect((await handlers.putSettings(req('/api/settings', 'PUT', { settings }))).status).toBe(200);
     expect(saveSettings).toHaveBeenCalledWith('verified', settings);
   });
+  it('accepts a configurable quiet mode and rejects non-boolean values', async () => {
+    const { handlers, saveSettings } = setup();
+    expect((await handlers.putSettings(req('/api/settings', 'PUT', { settings: { ...settings, quietMode: true } }))).status).toBe(200);
+    expect(saveSettings).toHaveBeenCalledWith('verified', { ...settings, quietMode: true });
+    expect((await handlers.putSettings(req('/api/settings', 'PUT', { settings: { ...settings, quietMode: 'yes' } }))).status).toBe(400);
+  });
   it('rounds both coordinates before persistence, rejects incomplete or invalid coordinates', async () => {
     const { handlers, saveAnchors } = setup();
     expect((await handlers.putAnchors(req('/api/anchors', 'PUT', { anchors }))).status).toBe(200);

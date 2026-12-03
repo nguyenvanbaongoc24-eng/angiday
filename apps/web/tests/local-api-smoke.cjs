@@ -78,6 +78,10 @@ const freePort = () => new Promise((resolve, reject) => {
   const settings = { avoid: ['noitang'], mealTimes: { sang: '07:30', trua: '12:00', toi: '19:00' }, leadMinutes: 30, repeatWindowDays: 7, minRating: 4.8, locationConsentGranted: true, locationConsentUpdatedAt: null, onboardingCompleted: true, themePrefs: { themeId: 'aurora', layout: 'big', blurPx: 18, radiusPx: 22 } };
   const put = (resource, data) => fetch(`${base}/api/${resource}`, { method: 'PUT', headers: { cookie, 'content-type': 'application/json' }, body: JSON.stringify(data) });
   if ((await put('settings', { settings })).status !== 200) throw new Error('settings save');
+  if ((await put('settings', { settings: { ...settings, quietMode: true } })).status !== 200) throw new Error('quiet mode save');
+  if ((await put('settings', { settings })).status !== 200) throw new Error('settings save without quiet mode');
+  res = await fetch(`${base}/api/settings`, { headers: { cookie } });
+  if ((await res.json()).settings?.quietMode !== true) throw new Error('quiet mode overwritten');
   if ((await put('anchors', { anchors: [{ key: 'home', label: 'fixture-home', address: '', lat: 10.12349, lng: 106.54351 }] })).status !== 200) throw new Error('anchors save');
   res = await fetch(`${base}/api/anchors`, { headers: { cookie } }); const loaded = await res.json();
   if (res.status !== 200 || loaded.anchors[0]?.lat !== 10.123 || loaded.anchors[0]?.lng !== 106.544) throw new Error('rounding');

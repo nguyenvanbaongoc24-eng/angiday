@@ -7,7 +7,7 @@ const settingsSchema = z.object({
   mealTimes: z.object({ sang: time, trua: time, toi: time }),
   leadMinutes: z.union([z.literal(15), z.literal(30), z.literal(45)]),
   repeatWindowDays: z.union([z.literal(7), z.literal(30)]), minRating: z.number().min(3.5).max(4.8).multipleOf(0.1),
-  locationConsentGranted: z.boolean(), locationConsentUpdatedAt: z.string().datetime({ offset: true }).nullable(), onboardingCompleted: z.boolean(), themePrefs: theme.optional(),
+  locationConsentGranted: z.boolean(), locationConsentUpdatedAt: z.string().datetime({ offset: true }).nullable(), onboardingCompleted: z.boolean(), themePrefs: theme.optional(), quietMode: z.boolean().optional(),
 });
 const anchorSchema = z.object({ key: z.enum(['home', 'work']), label: z.string().trim().min(1).max(100), address: z.string().trim().max(300), lat: z.number().min(-90).max(90).nullable(), lng: z.number().min(-180).max(180).nullable() }).refine(a => (a.lat === null) === (a.lng === null));
 const anchorsSchema = z.array(anchorSchema).max(2).refine(a => new Set(a.map(x => x.key)).size === a.length).transform(a => a.map(x => ({ ...x, lat: x.lat === null ? null : Math.round(x.lat * 1000) / 1000, lng: x.lng === null ? null : Math.round(x.lng * 1000) / 1000 })));

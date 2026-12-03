@@ -12,6 +12,14 @@ const sample = (): SuggestionData => ({
   links: [{ dishId: 'a', restaurantId: 'r1' }, { dishId: 'b', restaurantId: 'r2' }],
 });
 describe('suggestion service', () => {
+  it('uses the target meal day for a reminder sent before local midnight', async () => {
+    const data = sample(); data.dishes[0].avoid = ['vit'];
+    const repository: SuggestionRepository = { load: vi.fn().mockResolvedValue(data), save: vi.fn() };
+    const service = createSuggestionService({ repository, now: () => new Date('2025-01-28T16:42:00Z'), weather: { get: vi.fn().mockResolvedValue({ weather: 'mat', temperature: 28, fallback: false }) } });
+    const result = await service.getForDate('trusted-user', 'trua', '2025-01-29');
+    expect(repository.load).toHaveBeenCalledWith('trusted-user', 'trua', '2025-01-29');
+    expect(result.suggestion?.dish.id).toBe('b');
+  });
   it('stores a shuffle under the verified user and returns it after reload', async () => {
     const data = sample();
     const repository: SuggestionRepository = { load: vi.fn().mockImplementation(async () => data), save: vi.fn().mockImplementation(async (_user, _meal, _day, selection) => { data.selection = selection; }) };

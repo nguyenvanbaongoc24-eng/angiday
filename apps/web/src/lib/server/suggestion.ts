@@ -23,10 +23,10 @@ function distance(lat1: number, lng1: number, lat2: number, lng2: number): numbe
   return Math.round(12_742_000 * Math.asin(Math.sqrt(Math.min(1, a))));
 }
 export function createSuggestionService({ repository, weather, now = () => new Date() }: Options) {
-  async function generate(userId: string, meal: Meal, change: boolean) {
-    const time = now(), day = localDay(time), data = await repository.load(userId, meal, day);
+  async function generate(userId: string, meal: Meal, change: boolean, targetDay?: string) {
+    const time = now(), day = targetDay ?? localDay(time), data = await repository.load(userId, meal, day);
     if (!data.anchor) throw new SuggestionError('anchor_missing');
-    const anchor = data.anchor, forecast = await weather.get(anchor.lat, anchor.lng), lunar = getLunarDay(time);
+    const anchor = data.anchor, forecast = await weather.get(anchor.lat, anchor.lng), lunar = getLunarDay(targetDay ? new Date(`${targetDay}T12:00:00+07:00`) : time);
     const available = data.restaurants.filter(r => (r.verified || r.isPlaceholder) && r.rating >= data.settings.minRating && r.reviewCount !== null && r.reviewCount >= data.settings.minReviews);
     const chosenRestaurants = new Map<string, RestaurantData>();
     const dishes: Dish[] = [];
@@ -53,5 +53,5 @@ export function createSuggestionService({ repository, weather, now = () => new D
     const directions = !restaurant.isPlaceholder && restaurant.lat !== null && restaurant.lng !== null ? { google: `https://www.google.com/maps/dir/?api=1&destination=${restaurant.lat},${restaurant.lng}`, apple: `https://maps.apple.com/?daddr=${restaurant.lat},${restaurant.lng}` } : null;
     return { suggestion: { dish: { id: current.d.id, name: current.d.name }, restaurant: { id: restaurant.id, name: restaurant.isPlaceholder ? `Quán minh họa: ${restaurant.name}` : restaurant.name, rating: restaurant.rating, reviewCount: restaurant.reviewCount, distanceM: current.d.restaurant.distanceM, is_placeholder: restaurant.isPlaceholder }, reasons: reasonsFor(current, ctx), directions, maps: directions }, weather: { category: forecast.weather, temperatureC: forecast.temperature, fallback: forecast.fallback } };
   }
-  return { get: (userId: string, meal: Meal) => generate(userId, meal, false), shuffle: (userId: string, meal: Meal) => generate(userId, meal, true) };
+  return { get: (userId: string, meal: Meal) => generate(userId, meal, false), getForDate: (userId: string, meal: Meal, day: string) => generate(userId, meal, false, day), shuffle: (userId: string, meal: Meal) => generate(userId, meal, true) };
 }
