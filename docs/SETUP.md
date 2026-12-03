@@ -1,0 +1,45 @@
+# Setup and owner-provided configuration
+
+Never commit real keys, passwords, tokens, or `.env.local`. Use the provider dashboards or a local secret manager; do not paste secrets into issues or chat. Values in `.env.example` are empty placeholders.
+
+## C2.1 — Supabase Auth and Google
+
+Accounts: a Supabase project and a Google Cloud project with the Google Auth Platform enabled. A Google account is not needed for local magic-link tests.
+
+Web environment:
+
+| Name | Use | Visibility |
+| --- | --- | --- |
+| `NEXT_PUBLIC_SUPABASE_URL` | Supabase project URL | Public |
+| `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Supabase publishable/anon key | Public |
+| `NEXT_PUBLIC_APP_URL` | Exact app origin, for example `http://127.0.0.1:3000` locally | Public |
+| `SUPABASE_SERVICE_ROLE_KEY` | Server-only hard deletion of the authenticated user's account | Secret; never expose to browser |
+
+In Supabase Auth URL Configuration set the Site URL to the app origin and add `<app-origin>/api/auth/callback` to allowed redirect URLs. For local tests the origin is `http://127.0.0.1:3000`. Enable email sign-in and signups; configure a suitable email delivery provider before production as needed. In Google Auth Platform create a **Web application** OAuth client, add the app origin as an authorized JavaScript origin, and add the exact Supabase callback URL displayed in Supabase's Google provider settings as the authorized redirect URI. Enter the Google client ID and client secret in that Supabase provider configuration; the app does not need the Google secret. Local Supabase callback is `http://127.0.0.1:54321/auth/v1/callback`. See [Supabase Google setup](https://supabase.com/docs/guides/auth/social-sign-in/auth-google) and [redirect URLs](https://supabase.com/docs/guides/auth/redirect-urls).
+
+Run the new migration through the approved deployment process; this PR does not apply migrations to cloud. The signup trigger creates a profile and backfills existing auth users. Deleting an account removes the Auth user and cascades to owned rows in the current schema. Supabase access tokens already issued can remain valid until expiry; endpoints must continue validating identity. Supabase Storage objects owned by a user can block account deletion; storage ownership is outside the current schema and must be addressed if storage is introduced.
+
+Auth API for Lane A, pending consolidation into `docs/API.md` after PR #12 review:
+
+- `POST /api/auth/magic-link` JSON `{email}` requests signup/sign-in; `POST /api/auth/google` JSON `{}` returns `{url}` for browser navigation.
+- `/api/auth/callback` exchanges the PKCE code; success goes to `/`, failure to `/login?error=auth`. `/login` UI is owned by Lane A.
+- `POST /api/auth/signout` JSON `{}` signs out the current session. `DELETE /api/account` with JSON content type deletes the authenticated account; the request body never selects a user.
+- Mutation requests reject a mismatched `Origin`. POST requests require JSON; account DELETE also accepts the existing bodyless same-origin client request. `/app`, `/settings`, `/onboarding` and `/s` paths require a session and redirect to `/login`.
+
+Local browser E2E: start an isolated, unlinked Supabase stack with Auth and Mailpit, allow `http://127.0.0.1:3000/api/auth/callback`, apply migrations and build the web app. Set the four variables above to the **local** stack values, set `ANGIDAY_LOCAL_AUTH_E2E=1`, then run `node apps/web/tests/local-auth-e2e.cjs`. It refuses non-loopback Supabase and creates/deletes only its own synthetic user and matching local mail. It tests magic-link signup, sign-in, sign-out, protected redirects and deletion in Chromium. It does not exercise real Google OAuth.
+
+## C2.2 — Settings
+
+Uses the C2.1 Supabase project, authenticated session, `NEXT_PUBLIC_SUPABASE_URL`, and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`; no additional account or secret is currently required. Meal-anchor mapping and its API depend on PR #12's migration and contract review. Do not assume the C1.2 API already returns `directions: null` for placeholders; that requested behavior remains for PR #12 review.
+
+## C2.3 — Web Push (planned contract)
+
+No paid push provider is planned. The owner needs a VAPID key pair and a contact URI. Reserve `NEXT_PUBLIC_VAPID_PUBLIC_KEY` for the browser public key, `VAPID_PRIVATE_KEY` as a server/worker secret, and `VAPID_SUBJECT` for the contact URI. The implementation and exact deployment bindings will be confirmed in C2.3; do not commit generated keys. Android Chrome and installed iOS 16.4+ PWA devices are needed for the task's manual acceptance tests.
+
+## C2.4 — Scheduler (planned contract)
+
+Account: a Cloudflare account with Workers available. The worker will need the Supabase URL and a **server-only** service-role key, the VAPID pair and subject, and a scheduled trigger. Reserve `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, and `VAPID_SUBJECT` as worker bindings; the private key and service role key must be Cloudflare secrets. `CLOUDFLARE_ACCOUNT_ID` and a restricted `CLOUDFLARE_API_TOKEN` are only needed if deployment is automated through CI. Confirm exact names and permissions when C2.4 is implemented. C2.4 must add `notify_at` and a uniqueness constraint on `(user_id, meal, local date)` to `suggestions`. A staging environment and at least 20 observed sends are required for its AC. Open-Meteo free access is non-commercial; review the source before commercial operation.
+
+## C3.1–C3.3
+
+No additional owner-provided account or secret is specified yet. Observability and free-tier alerting (C3.2), and optional OSM discovery (C3.3), must be assessed against actual free-tier limits before choosing any additional integration.

@@ -15,3 +15,30 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm test
       - run: pnpm build
+  database:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: supabase/setup-cli@v3
+        with:
+          version: 2.33.9
+      - name: Prepare isolated local database
+        shell: bash
+        run: |
+          mkdir -p "$RUNNER_TEMP/angiday-db/supabase"
+          cp -R supabase/migrations supabase/tests "$RUNNER_TEMP/angiday-db/supabase/"
+          cp supabase/seed.sql "$RUNNER_TEMP/angiday-db/supabase/seed.sql"
+          cd "$RUNNER_TEMP/angiday-db"
+          supabase init
+          if ! supabase start -x gotrue,realtime,storage-api,imgproxy,kong,mailpit,postgrest,postgres-meta,studio,edge-runtime,logflare,vector,supavisor >/dev/null 2>&1; then
+            echo 'Failed to start the isolated database.'
+            exit 1
+          fi
+      - name: Reset local database and run pgTAP
+        working-directory: ${{ runner.temp }}/angiday-db
+        run: |
+          supabase db reset
+          supabase test db
