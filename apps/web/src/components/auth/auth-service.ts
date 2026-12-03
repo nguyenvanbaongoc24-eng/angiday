@@ -1,4 +1,8 @@
 import {
+  defaultPushSubscriptionService,
+  type PushSubscriptionService,
+} from '../pwa/push-subscription-service';
+import {
   isValidEmail,
   type AuthActionResult,
   type AuthService,
@@ -37,6 +41,7 @@ function clearStoredSession(): void {
  */
 export function createAuthService(
   fetchImpl: typeof fetch = fetch,
+  pushService: PushSubscriptionService = defaultPushSubscriptionService,
 ): AuthService {
   return {
     getSession(): AuthSession | null {
@@ -125,6 +130,14 @@ export function createAuthService(
     },
 
     async signOut(): Promise<{ ok: boolean; errorMessage?: string }> {
+      // Unsubscribe Web Push while the session is still valid so the server removes
+      // this device from the signing-out user's push_subscriptions (A4.3).
+      try {
+        await pushService.unsubscribe();
+      } catch {
+        // Non-blocking: still proceed with signing out.
+      }
+
       try {
         const res = await fetchImpl('/api/auth/signout', {
           method: 'POST',

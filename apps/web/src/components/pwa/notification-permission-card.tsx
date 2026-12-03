@@ -8,9 +8,14 @@ import {
   Clock3,
   Info,
   MapPin,
+  RefreshCw,
   ShieldCheck,
 } from 'lucide-react';
 import { Button, Card, CardContent, CardHeader, CardTitle, Toast, useToast } from '../ui';
+import {
+  defaultPushSubscriptionService,
+  type PushSubscriptionService,
+} from './push-subscription-service';
 import {
   type NotificationPermissionState,
   type PwaEnvironment,
@@ -24,6 +29,8 @@ export interface NotificationPermissionCardProps {
   overrideRequireIosInstall?: boolean;
   /** Optional callback after permission is granted (hook for C2.3 push subscribe). */
   onPermissionGranted?: () => void;
+  /** Injectable Web Push subscription service behind interface (A4.3). */
+  pushService?: PushSubscriptionService;
   className?: string;
 }
 
@@ -46,11 +53,15 @@ export function NotificationPermissionCard({
   overridePermission,
   overrideRequireIosInstall,
   onPermissionGranted,
+  pushService = defaultPushSubscriptionService,
   className,
 }: NotificationPermissionCardProps) {
   const [env, setEnv] = React.useState<PwaEnvironment | null>(null);
   const [permission, setPermission] = React.useState<NotificationPermissionState>('default');
   const [requesting, setRequesting] = React.useState(false);
+  const [pushBusy, setPushBusy] = React.useState(false);
+  const [subscribed, setSubscribed] = React.useState(false);
+  const [pushError, setPushError] = React.useState<string | null>(null);
   const [deferred, setDeferred] = React.useState(false);
   const toast = useToast();
 
@@ -58,12 +69,74 @@ export function NotificationPermissionCard({
     const detected = readBrowserPwaEnv();
     setEnv(detected);
     setPermission(detected.notificationPermission);
-  }, []);
+
+    if (detected.notificationPermission === 'granted' && !overridePermission) {
+      pushService
+        .getCurrentSubscription()
+        .then((sub) => setSubscribed(Boolean(sub)))
+        .catch(() => {
+          // Ignore detection error.
+        });
+    }
+  }, [overridePermission, pushService]);
+
+  // Re-bind existing browser push subscription when user switches account on the same device.
+  React.useEffect(() => {
+    if (overridePermission) return;
+    const handleAuthChange = () => {
+      pushService
+        .resyncForCurrentUser()
+        .then((result) => {
+          if (result.ok) setSubscribed(result.subscribed);
+        })
+        .catch(() => {
+          // Non-fatal background resync.
+        });
+    };
+    window.addEventListener('angiday-auth-change', handleAuthChange);
+    return () => {
+      window.removeEventListener('angiday-auth-change', handleAuthChange);
+    };
+  }, [overridePermission, pushService]);
 
   const effectivePermission = overridePermission ?? permission;
   const requiresIosInstall =
     overrideRequireIosInstall ??
     Boolean(env && env.platform === 'ios' && !env.isStandalone);
+
+  const handleSubscribe = async () => {
+    setPushBusy(true);
+    setPushError(null);
+    try {
+      const result = await pushService.subscribe();
+      if (result.ok) {
+        setSubscribed(true);
+        toast.show('Đã đăng ký nhận thông báo đẩy cho tài khoản này.', 'success');
+      } else {
+        setPushError(result.errorMessage);
+        toast.show(result.errorMessage, 'warn');
+      }
+    } finally {
+      setPushBusy(false);
+    }
+  };
+
+  const handleUnsubscribe = async () => {
+    setPushBusy(true);
+    setPushError(null);
+    try {
+      const result = await pushService.unsubscribe();
+      if (result.ok) {
+        setSubscribed(false);
+        toast.show('Đã hủy đăng ký thông báo đẩy trên thiết bị này.', 'info');
+      } else {
+        setPushError(result.errorMessage);
+        toast.show(result.errorMessage, 'warn');
+      }
+    } finally {
+      setPushBusy(false);
+    }
+  };
 
   const handleRequestPermission = async () => {
     if (overridePermission) {
@@ -80,11 +153,19 @@ export function NotificationPermissionCard({
     }
 
     setRequesting(true);
+    setPushError(null);
     try {
       const result = await window.Notification.requestPermission();
       setPermission(result);
       if (result === 'granted') {
-        toast.show('Đã bật thông báo gợi ý bữa ăn.', 'success');
+        const subResult = await pushService.subscribe();
+        if (subResult.ok) {
+          setSubscribed(true);
+          toast.show('Đã bật và đăng ký thông báo gợi ý bữa ăn.', 'success');
+        } else {
+          setPushError(subResult.errorMessage);
+          toast.show(subResult.errorMessage, 'warn');
+        }
         onPermissionGranted?.();
       } else if (result === 'denied') {
         toast.show('Bạn đã tắt quyền thông báo cho Angiday.', 'warn');
@@ -155,11 +236,62 @@ export function NotificationPermissionCard({
             </p>
           </div>
         ) : effectivePermission === 'granted' ? (
-          <div className="rounded-xl border border-good/30 bg-good/10 p-3.5 text-sm">
-            <p className="font-medium text-good">Thông báo đã được bật</p>
-            <p className="mt-1 text-xs leading-relaxed text-muted">
-              Thiết bị đã cấp quyền thông báo. Angiday sẽ gửi gợi ý theo khung giờ ăn bạn đã cài đặt.
-            </p>
+          <div className="space-y-3 rounded-xl border border-good/30 bg-good/10 p-3.5 text-sm">
+            <div>
+              <p className="font-medium text-good">
+                {subscribed
+                  ? 'Đã bật & đăng ký nhận thông báo đẩy'
+                  : 'Thiết bị đã cấp quyền thông báo'}
+              </p>
+              <p className="mt-1 text-xs leading-relaxed text-muted">
+                {subscribed
+                  ? 'Angiday sẽ gửi gợi ý theo khung giờ ăn bạn đã cài đặt. Nếu bạn đổi tài khoản trên cùng thiết bị, hãy bấm đăng ký lại để gán thiết bị cho tài khoản hiện tại.'
+                  : 'Quyền trình duyệt đã bật nhưng thiết bị chưa đăng ký với máy chủ cho tài khoản hiện tại.'}
+              </p>
+            </div>
+
+            {pushError ? (
+              <p role="alert" className="text-xs font-medium text-bad">
+                {pushError}
+              </p>
+            ) : null}
+
+            <div className="flex flex-wrap items-center gap-2">
+              {subscribed ? (
+                <>
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="sm"
+                    disabled={pushBusy}
+                    onClick={handleSubscribe}
+                  >
+                    <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+                    Đăng ký lại cho tài khoản này
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    disabled={pushBusy}
+                    onClick={handleUnsubscribe}
+                  >
+                    <BellOff className="h-3.5 w-3.5" aria-hidden="true" />
+                    Hủy đăng ký trên thiết bị
+                  </Button>
+                </>
+              ) : (
+                <Button
+                  type="button"
+                  size="sm"
+                  disabled={pushBusy}
+                  onClick={handleSubscribe}
+                >
+                  <Bell className="h-3.5 w-3.5" aria-hidden="true" />
+                  {pushBusy ? 'Đang đăng ký…' : 'Đăng ký nhận thông báo đẩy'}
+                </Button>
+              )}
+            </div>
           </div>
         ) : effectivePermission === 'denied' ? (
           <div className="rounded-xl border border-warn/35 bg-warn/10 p-3.5 text-sm">
