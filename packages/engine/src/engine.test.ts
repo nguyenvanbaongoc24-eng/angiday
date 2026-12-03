@@ -54,6 +54,10 @@ describe('prototype engine', () => {
     expect(reasons[4]).toContain('đã kiêng'); expect(reasons[5]).toContain('1,2 km');
     expect(shortWhy(result, ctx)).toContain('trong tuần');
   });
+  it('explains missing distance without inventing one', () => {
+    const ctx = context({ dishes: [dish('a', { restaurant: { name: 'x', rating: 4, reviewCount: 50, distanceM: null } })] });
+    expect(reasonsFor(evaluate(ctx)[0], ctx)[5]).toBe('Chưa có dữ liệu khoảng cách tới quán.');
+  });
   it('uses actual temperature when provided and omits it when unavailable', () => {
     const ctx = context({ weather: 'nong', temperatureC: 32 });
     const result = evaluate(ctx)[0];

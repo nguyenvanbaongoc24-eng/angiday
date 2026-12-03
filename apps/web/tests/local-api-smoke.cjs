@@ -30,10 +30,10 @@ const freePort = () => new Promise((resolve, reject) => {
   userId = user.id;
   const anchor = check(await admin.from('anchors').insert({ user_id: userId, name: 'test', lat: 0, lng: 0 }).select('id').single());
   check(await admin.from('meal_anchors').insert({ user_id: userId, meal: 'trua', anchor_id: anchor.id }));
-  check(await admin.from('user_settings').insert({ user_id: userId }));
+  check(await admin.from('user_settings').insert({ user_id: userId, min_rating: 4.8 }));
   dishIds = [`testa${unique}`, `testb${unique}`];
   check(await admin.from('dishes').insert(dishIds.map(id => ({ id, name: 'fixture', meals: ['trua'], temp: 'tt', is_veg: false, avoid_tags: [], illustration: {} }))));
-  const spots = check(await admin.from('restaurants').insert([{ name: 'fixture1', area: 'test', rating: 4.5, review_count: 100, lat: 0.001, lng: 0.001, is_placeholder: false, verified_at: new Date().toISOString() }, { name: 'fixture2', area: 'test', rating: 4.5, review_count: 100, lat: 0.002, lng: 0.002, is_placeholder: false, verified_at: new Date().toISOString() }]).select('id'));
+  const spots = check(await admin.from('restaurants').insert([{ name: 'fixture1', area: 'test', rating: 4.9, review_count: 100, lat: 0.001, lng: 0.001, is_placeholder: false, verified_at: new Date().toISOString() }, { name: 'fixture2', area: 'test', rating: 4.9, review_count: 100, lat: 0.002, lng: 0.002, is_placeholder: false, verified_at: new Date().toISOString() }]).select('id'));
   restaurantIds = spots.map(spot => spot.id);
   check(await admin.from('dish_restaurants').insert(dishIds.map((id, i) => ({ dish_id: id, restaurant_id: spots[i].id }))));
   const jar = new Map();
@@ -58,10 +58,17 @@ const freePort = () => new Promise((resolve, reject) => {
   for (let i = 0; i < 10; i++) { const t = performance.now(); res = await get(); await res.arrayBuffer(); samples.push(performance.now() - t); if (res.status !== 200) throw new Error('timing status'); }
   stage = 'history'; res = await fetch(`${base}/api/history`, { method: 'POST', headers: { cookie, 'content-type': 'application/json' }, body: JSON.stringify({ dishId: shuffled.suggestion.dish.id }) });
   if (res.status !== 201) throw new Error('history status');
+  res = await fetch(`${base}/api/history`, { method: 'POST', headers: { cookie, 'content-type': 'application/json' }, body: JSON.stringify({ dishId: `missing${unique}` }) });
+  if (res.status !== 400) throw new Error('invalid dish status');
   res = await get(); if (res.status !== 200 || (await res.json()).suggestion?.dish.id === shuffled.suggestion.dish.id) throw new Error('history filter');
+  stage = 'placeholder';
+  check(await admin.from('restaurants').update({ is_placeholder: true, verified_at: null, lat: null, lng: null }).in('id', restaurantIds));
+  res = await get(); if (res.status !== 200) throw new Error('placeholder status');
+  const placeholder = (await res.json()).suggestion;
+  if (!placeholder?.restaurant?.is_placeholder || placeholder.restaurant.distanceM !== null || placeholder.directions !== null || !placeholder.restaurant.name.startsWith('Quán minh họa:')) throw new Error('placeholder contract');
   const maxMs = Math.round(Math.max(...samples));
   if (samples.some(n => n >= 500)) throw new Error('warm-cache latency exceeded 500ms');
-  console.log(JSON.stringify({ outcome: 'PASS', samples: samples.length, maxMs, history: 'PASS', persistence: 'PASS' }));
+  console.log(JSON.stringify({ outcome: 'PASS', samples: samples.length, maxMs, history: 'PASS', persistence: 'PASS', placeholder: 'PASS' }));
 })().catch(() => { console.error(`FAIL at ${stage}`); process.exitCode = 1; }).finally(async () => {
   if (child) child.kill();
   try {

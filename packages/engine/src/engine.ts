@@ -60,8 +60,12 @@ export function reasonsFor(x: EvalResult, ctx: Context): string[] {
   R.push(ago === null ? `Chưa có trong lịch sử ${ctx.settings.window === 7 ? '7 ngày' : '30 ngày'} gần đây, không bị lặp.` : `Lần gần nhất cách đây ${ago} ngày, ngoài chu kỳ ${ctx.settings.window === 7 ? 'tuần' : 'tháng'}.`);
   R.push(`Quán ${d.restaurant.rating.toFixed(1)}★ với ${(d.restaurant.reviewCount ?? 0).toLocaleString('vi-VN')} đánh giá, đạt ngưỡng ${ctx.settings.minRating.toFixed(1)}★ bạn đặt.`);
   R.push(ctx.settings.avoid.length ? 'Không chứa món bạn đã kiêng.' : 'Bạn chưa đặt món nào cần kiêng.');
-  const distance = d.restaurant.distanceM >= 1000 ? (d.restaurant.distanceM / 1000).toFixed(1).replace('.', ',') + ' km' : d.restaurant.distanceM + ' m';
-  R.push(`Gần ${(ctx.meal === 'trua' ? ctx.anchors.work : ctx.anchors.home) || 'bạn'} nhất trong các quán đạt chuẩn: ${distance}.`);
+  const meters = d.restaurant.distanceM;
+  if (meters === null) R.push('Chưa có dữ liệu khoảng cách tới quán.');
+  else {
+    const distance = meters >= 1000 ? (meters / 1000).toFixed(1).replace('.', ',') + ' km' : meters + ' m';
+    R.push(`Gần ${(ctx.meal === 'trua' ? ctx.anchors.work : ctx.anchors.home) || 'bạn'} nhất trong các quán đạt chuẩn: ${distance}.`);
+  }
   return R;
 }
 export function shortWhy(x: EvalResult, ctx: Context): string {

@@ -3,7 +3,7 @@ import type { Context, Dish, Meal } from '@angiday/engine';
 import type { WeatherResult } from './weather';
 
 type DishData = Omit<Dish, 'restaurant'>;
-interface RestaurantData { id: string; name: string; rating: number; reviewCount: number | null; lat: number | null; lng: number | null; verified: boolean }
+interface RestaurantData { id: string; name: string; rating: number; reviewCount: number | null; lat: number | null; lng: number | null; verified: boolean; isPlaceholder: boolean }
 interface Selection { dishId: string; restaurantId: string; seed: number }
 export interface SuggestionData {
   anchor: { name: string; lat: number; lng: number } | null;
@@ -28,15 +28,16 @@ export function createSuggestionService({ repository, weather, now = () => new D
     const time = now(), day = localDay(time), data = await repository.load(userId, meal, day);
     if (!data.anchor) throw new SuggestionError('anchor_missing');
     const anchor = data.anchor, forecast = await weather.get(anchor.lat, anchor.lng), lunar = getLunarDay(time);
-    const available = data.restaurants.filter(r => r.verified && r.lat !== null && r.lng !== null && r.rating >= data.settings.minRating && r.reviewCount !== null && r.reviewCount >= data.settings.minReviews);
+    const available = data.restaurants.filter(r => (r.verified || r.isPlaceholder) && r.rating >= data.settings.minRating && r.reviewCount !== null && r.reviewCount >= data.settings.minReviews);
     const chosenRestaurants = new Map<string, RestaurantData>();
     const dishes: Dish[] = [];
     for (const dish of data.dishes) {
       const candidates = available.filter(r => data.links.some(l => l.dishId === dish.id && l.restaurantId === r.id));
-      candidates.sort((a, b) => distance(anchor.lat, anchor.lng, a.lat!, a.lng!) - distance(anchor.lat, anchor.lng, b.lat!, b.lng!) || a.id.localeCompare(b.id));
+      const knownDistance = (r: RestaurantData) => !r.isPlaceholder && r.lat !== null && r.lng !== null ? distance(anchor.lat, anchor.lng, r.lat, r.lng) : null;
+      candidates.sort((a, b) => Number(a.isPlaceholder) - Number(b.isPlaceholder) || (knownDistance(a) ?? Infinity) - (knownDistance(b) ?? Infinity) || a.id.localeCompare(b.id));
       const r = candidates[0]; if (!r) continue;
       chosenRestaurants.set(dish.id, r);
-      dishes.push({ ...dish, restaurant: { name: r.name, rating: r.rating, reviewCount: r.reviewCount, distanceM: distance(anchor.lat, anchor.lng, r.lat!, r.lng!) } });
+      dishes.push({ ...dish, restaurant: { name: r.name, rating: r.rating, reviewCount: r.reviewCount, distanceM: knownDistance(r) } });
     }
     const ctx: Context = { dishes, meal, weather: forecast.weather, temperatureC: forecast.temperature, lunar: lunar.day === 1 ? 'mung1' : lunar.day === 15 ? 'ram' : 'thuong', settings: data.settings, history: data.history, anchors: { home: anchor.name, work: anchor.name } };
     const defaultSeed = seedFor(`${userId}:${day}:${meal}`);
@@ -50,8 +51,8 @@ export function createSuggestionService({ repository, weather, now = () => new D
     }
     if (!current) return { suggestion: null, weather: { category: forecast.weather, temperatureC: forecast.temperature, fallback: forecast.fallback } };
     const restaurant = chosenRestaurants.get(current.d.id)!;
-    const destination = `${restaurant.lat},${restaurant.lng}`;
-    return { suggestion: { dish: { id: current.d.id, name: current.d.name }, restaurant: { id: restaurant.id, name: restaurant.name, rating: restaurant.rating, reviewCount: restaurant.reviewCount, distanceM: current.d.restaurant.distanceM }, reasons: reasonsFor(current, ctx), maps: { google: `https://www.google.com/maps/dir/?api=1&destination=${destination}`, apple: `https://maps.apple.com/?daddr=${destination}` } }, weather: { category: forecast.weather, temperatureC: forecast.temperature, fallback: forecast.fallback } };
+    const directions = !restaurant.isPlaceholder && restaurant.lat !== null && restaurant.lng !== null ? { google: `https://www.google.com/maps/dir/?api=1&destination=${restaurant.lat},${restaurant.lng}`, apple: `https://maps.apple.com/?daddr=${restaurant.lat},${restaurant.lng}` } : null;
+    return { suggestion: { dish: { id: current.d.id, name: current.d.name }, restaurant: { id: restaurant.id, name: restaurant.isPlaceholder ? `Quán minh họa: ${restaurant.name}` : restaurant.name, rating: restaurant.rating, reviewCount: restaurant.reviewCount, distanceM: current.d.restaurant.distanceM, is_placeholder: restaurant.isPlaceholder }, reasons: reasonsFor(current, ctx), directions, maps: directions }, weather: { category: forecast.weather, temperatureC: forecast.temperature, fallback: forecast.fallback } };
   }
   return { get: (userId: string, meal: Meal) => generate(userId, meal, false), shuffle: (userId: string, meal: Meal) => generate(userId, meal, true) };
 }

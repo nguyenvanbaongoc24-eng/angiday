@@ -1,28 +1,17 @@
-import { createServerClient } from '@supabase/ssr';
-import { createClient, type SupabaseClient } from '@supabase/supabase-js';
-import { cookies } from 'next/headers';
+import type { SupabaseClient } from '@supabase/supabase-js';
 import type { AvoidTag, DishTemperature, Meal } from '@angiday/engine';
 import type { SuggestionData, SuggestionRepository } from './suggestion';
 import { fetchAllPages } from './pagination';
 import { DEFAULT_MIN_REVIEWS } from '@angiday/engine';
+import { createServiceClient, createUserClient } from './server-client';
+import { InvalidDishError } from './handlers';
 
 interface Session { id: string; client: SupabaseClient }
-function config() {
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL, key = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
-  if (!url || !key) throw new Error('Supabase is not configured');
-  return { url, key };
-}
 export async function authenticate(): Promise<Session | null> {
-  const { url, key } = config(); const cookieStore = await cookies();
-  const client = createServerClient(url, key, { cookies: { getAll: () => cookieStore.getAll(), setAll: values => { for (const { name, value, options } of values) cookieStore.set(name, value, options); } } });
+  const client = await createUserClient();
   const { data, error } = await client.auth.getUser();
   if (error || !data.user) return null;
   return { id: data.user.id, client };
-}
-function admin() {
-  const { url } = config(); const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
-  if (!key) throw new Error('Server writer is not configured');
-  return createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false } });
 }
 interface SettingsRow { avoid_tags: AvoidTag[]; repeat_window: 7 | 30; min_rating: number; min_reviews: number }
 interface AnchorRow { id: string; name: string; lat: number; lng: number }
@@ -46,7 +35,7 @@ export function repository(session: Session): SuggestionRepository {
         client.from('meal_anchors').select('anchor_id').eq('user_id', userId).eq('meal', meal).maybeSingle(),
         fetchAllPages((from, to) => client.from('anchors').select('id,name,lat,lng').eq('user_id', userId).order('id').range(from, to)),
         fetchAllPages((from, to) => client.from('dishes').select('id,name,meals,temp,is_veg,avoid_tags').order('id').range(from, to)),
-        fetchAllPages((from, to) => client.from('restaurants').select('id,name,rating,review_count,lat,lng,verified_at,is_placeholder').eq('is_placeholder', false).not('verified_at', 'is', null).not('lat', 'is', null).not('lng', 'is', null).order('id').range(from, to)),
+        fetchAllPages((from, to) => client.from('restaurants').select('id,name,rating,review_count,lat,lng,verified_at,is_placeholder').order('id').range(from, to)),
         fetchAllPages((from, to) => client.from('dish_restaurants').select('dish_id,restaurant_id').order('dish_id').order('restaurant_id').range(from, to)),
         fetchAllPages((from, to) => client.from('eat_history').select('dish_id,eaten_at').eq('user_id', userId).gte('eaten_at', start).order('eaten_at', { ascending: false }).order('id', { ascending: false }).range(from, to)),
         client.from('suggestions').select('dish_id,restaurant_id,seed').eq('user_id', userId).eq('meal', meal).eq('local_date', day).not('seed', 'is', null).order('created_at', { ascending: false }).order('id', { ascending: false }).limit(1).maybeSingle(),
@@ -59,7 +48,7 @@ export function repository(session: Session): SuggestionRepository {
         anchor: anchor ? { name: anchor.name, lat: Number(anchor.lat), lng: Number(anchor.lng) } : null,
         settings: { avoid: settingsRow?.avoid_tags ?? [], window: settingsRow?.repeat_window ?? 7, minRating: Number(settingsRow?.min_rating ?? 4), minReviews: settingsRow?.min_reviews ?? DEFAULT_MIN_REVIEWS },
         dishes: (dishes as DishRow[]).map(d => ({ id: d.id, name: d.name, meals: d.meals, temp: d.temp, veg: d.is_veg, avoid: d.avoid_tags })),
-        restaurants: (restaurants as RestaurantRow[]).map(r => ({ id: r.id, name: r.name, rating: Number(r.rating), reviewCount: r.review_count, lat: r.lat === null ? null : Number(r.lat), lng: r.lng === null ? null : Number(r.lng), verified: !r.is_placeholder && !!r.verified_at })),
+        restaurants: (restaurants as RestaurantRow[]).map(r => ({ id: r.id, name: r.name, rating: Number(r.rating), reviewCount: r.review_count, lat: r.lat === null ? null : Number(r.lat), lng: r.lng === null ? null : Number(r.lng), verified: !r.is_placeholder && !!r.verified_at, isPlaceholder: r.is_placeholder })),
         links: (links as LinkRow[]).map(l => ({ dishId: l.dish_id, restaurantId: l.restaurant_id })),
         history: (history as HistoryRow[]).map(h => ({ id: h.dish_id, ago: agoDays(day, h.eaten_at) })).filter(h => h.ago >= 0),
         selection: selection ? { dishId: selection.dish_id, restaurantId: selection.restaurant_id, seed: selection.seed } : null,
@@ -67,12 +56,13 @@ export function repository(session: Session): SuggestionRepository {
     },
     async save(userId, meal, day, selection) {
       if (userId !== session.id) throw new Error('Invalid user');
-      const { error } = await admin().from('suggestions').insert({ user_id: session.id, meal, local_date: day, dish_id: selection.dishId, restaurant_id: selection.restaurantId, seed: selection.seed });
+      const { error } = await createServiceClient().from('suggestions').insert({ user_id: session.id, meal, local_date: day, dish_id: selection.dishId, restaurant_id: selection.restaurantId, seed: selection.seed });
       if (error) throw new Error('Unable to save suggestion');
     },
   };
 }
 export async function recordHistory(session: Session, dishId: string) {
   const { error } = await session.client.from('eat_history').insert({ user_id: session.id, dish_id: dishId, eaten_at: new Date().toISOString() });
+  if (error?.code === '23503') throw new InvalidDishError();
   if (error) throw new Error('Unable to save history');
 }

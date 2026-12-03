@@ -1,3 +1,4 @@
+-- Follows the C2.1 profile migration after rebasing onto main.
 alter table public.anchors add constraint anchors_user_id_id_unique unique (user_id, id);
 alter table public.user_settings add column min_reviews integer not null default 50 check (min_reviews >= 0);
 

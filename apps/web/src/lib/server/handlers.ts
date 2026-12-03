@@ -2,6 +2,7 @@ import type { Meal } from '@angiday/engine';
 import { SuggestionError } from './suggestion';
 
 interface Service { get(userId: string, meal: Meal): Promise<unknown>; shuffle(userId: string, meal: Meal): Promise<unknown> }
+export class InvalidDishError extends Error {}
 interface Dependencies<S extends { id: string }> {
   authenticate(request: Request): Promise<S | null>;
   service(session: S): Service;
@@ -25,6 +26,7 @@ export function createHandlers<S extends { id: string }>(deps: Dependencies<S>) 
       if (!session) return json({ error: 'Vui lòng đăng nhập.' }, 401);
       return await run(session);
     } catch (error) {
+      if (error instanceof InvalidDishError) return json({ error: 'Món ăn không hợp lệ.' }, 400);
       if (error instanceof SuggestionError && error.code === 'anchor_missing') return json({ error: 'Hãy chọn điểm neo cho bữa ăn.', code: error.code }, 409);
       return json({ error: 'Không thể xử lý yêu cầu. Hãy thử lại.' }, 503);
     }

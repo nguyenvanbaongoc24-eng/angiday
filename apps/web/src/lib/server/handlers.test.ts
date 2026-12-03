@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { createHandlers } from './handlers';
+import { createHandlers, InvalidDishError } from './handlers';
 
 describe('suggestion API handlers', () => {
   const setup = (user: { id: string } | null = { id: 'trusted' }) => {
@@ -28,6 +28,11 @@ describe('suggestion API handlers', () => {
     const request = new Request('http://localhost/api/history', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ dishId: 'phobo', userId: 'forged' }) });
     expect((await handlers.history(request)).status).toBe(201);
     expect(record).toHaveBeenCalledWith(expect.objectContaining({ id: 'trusted' }), 'phobo');
+  });
+  it('returns 400 for an unknown dish instead of masking it as an outage', async () => {
+    const { handlers, record } = setup(); record.mockRejectedValueOnce(new InvalidDishError());
+    const request = new Request('http://localhost/api/history', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ dishId: 'missing' }) });
+    expect((await handlers.history(request)).status).toBe(400);
   });
   it('rejects cross-origin or non-JSON mutation requests', async () => {
     const { handlers, record } = setup();
