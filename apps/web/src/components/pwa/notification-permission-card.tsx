@@ -1,0 +1,221 @@
+'use client';
+
+import * as React from 'react';
+import {
+  Bell,
+  BellOff,
+  CheckCircle2,
+  Clock3,
+  Info,
+  MapPin,
+  ShieldCheck,
+} from 'lucide-react';
+import { Button, Card, CardContent, CardHeader, CardTitle, Toast, useToast } from '../ui';
+import {
+  type NotificationPermissionState,
+  type PwaEnvironment,
+  readBrowserPwaEnv,
+} from './pwa-detect';
+
+export interface NotificationPermissionCardProps {
+  /** Optional override for /design preview and deterministic e2e testing. */
+  overridePermission?: NotificationPermissionState;
+  /** Simulate iOS browser before installing to Home Screen. */
+  overrideRequireIosInstall?: boolean;
+  /** Optional callback after permission is granted (hook for C2.3 push subscribe). */
+  onPermissionGranted?: () => void;
+  className?: string;
+}
+
+const BENEFITS = [
+  {
+    icon: Clock3,
+    text: 'Nhắc đúng giờ trước bữa ăn 30 phút (07:30, 12:00, 19:00 hoặc giờ bạn chọn).',
+  },
+  {
+    icon: MapPin,
+    text: 'Mỗi thông báo chỉ gồm 1 món cụ thể, 1 quán tốt ở gần và nút chỉ đường.',
+  },
+  {
+    icon: ShieldCheck,
+    text: 'Không làm phiền: có chế độ yên lặng và tự tắt nhắc theo từng bữa.',
+  },
+] as const;
+
+export function NotificationPermissionCard({
+  overridePermission,
+  overrideRequireIosInstall,
+  onPermissionGranted,
+  className,
+}: NotificationPermissionCardProps) {
+  const [env, setEnv] = React.useState<PwaEnvironment | null>(null);
+  const [permission, setPermission] = React.useState<NotificationPermissionState>('default');
+  const [requesting, setRequesting] = React.useState(false);
+  const [deferred, setDeferred] = React.useState(false);
+  const toast = useToast();
+
+  React.useEffect(() => {
+    const detected = readBrowserPwaEnv();
+    setEnv(detected);
+    setPermission(detected.notificationPermission);
+  }, []);
+
+  const effectivePermission = overridePermission ?? permission;
+  const requiresIosInstall =
+    overrideRequireIosInstall ??
+    Boolean(env && env.platform === 'ios' && !env.isStandalone);
+
+  const handleRequestPermission = async () => {
+    if (overridePermission) {
+      toast.show(
+        'Ở bản thật, trình duyệt sẽ hiện hộp thoại xin quyền thông báo ngay sau bước này.',
+        'info',
+      );
+      return;
+    }
+
+    if (typeof window === 'undefined' || !('Notification' in window)) {
+      setPermission('unsupported');
+      return;
+    }
+
+    setRequesting(true);
+    try {
+      const result = await window.Notification.requestPermission();
+      setPermission(result);
+      if (result === 'granted') {
+        toast.show('Đã bật thông báo gợi ý bữa ăn.', 'success');
+        onPermissionGranted?.();
+      } else if (result === 'denied') {
+        toast.show('Bạn đã tắt quyền thông báo cho Angiday.', 'warn');
+      }
+    } finally {
+      setRequesting(false);
+    }
+  };
+
+  return (
+    <Card className={className} data-notification-state={effectivePermission}>
+      <CardHeader>
+        <div className="flex items-start justify-between gap-3">
+          <div className="space-y-1">
+            <CardTitle className="flex items-center gap-2 text-base sm:text-lg">
+              {effectivePermission === 'granted' ? (
+                <CheckCircle2 className="h-5 w-5 shrink-0 text-good" aria-hidden="true" />
+              ) : effectivePermission === 'denied' ? (
+                <BellOff className="h-5 w-5 shrink-0 text-warn" aria-hidden="true" />
+              ) : (
+                <Bell className="h-5 w-5 shrink-0 text-accent" aria-hidden="true" />
+              )}
+              Nhận gợi ý đúng giờ trước bữa ăn
+            </CardTitle>
+            <p className="text-sm text-muted">
+              Angiday chỉ xin quyền thông báo sau khi bạn hiểu rõ giá trị nhận được.
+            </p>
+          </div>
+          <span className="shrink-0 rounded-full border border-line bg-surface-2 px-2.5 py-1 text-xs font-medium text-muted">
+            {effectivePermission === 'granted'
+              ? 'Đã bật'
+              : effectivePermission === 'denied'
+                ? 'Đang chặn'
+                : effectivePermission === 'unsupported'
+                  ? 'Chưa hỗ trợ'
+                  : 'Chưa bật'}
+          </span>
+        </div>
+      </CardHeader>
+
+      <CardContent className="space-y-4">
+        <ul className="space-y-2.5" aria-label="Lợi ích khi bật thông báo">
+          {BENEFITS.map(({ icon: Icon, text }) => (
+            <li key={text} className="flex items-start gap-2.5 text-sm text-fg">
+              <Icon
+                className="mt-0.5 h-4 w-4 shrink-0 text-accent"
+                aria-hidden="true"
+              />
+              <span>{text}</span>
+            </li>
+          ))}
+        </ul>
+
+        <div className="flex items-start gap-2 rounded-xl border border-line bg-surface-2/60 p-3 text-xs leading-relaxed text-muted">
+          <Info className="mt-0.5 h-4 w-4 shrink-0 text-muted" aria-hidden="true" />
+          <p>
+            Thông báo hệ thống hiển thị theo giao diện chuẩn của iOS và Android. Các chủ đề màn hình khóa trong Angiday chỉ dùng cho màn hình xem trước bên trong ứng dụng.
+          </p>
+        </div>
+
+        {requiresIosInstall ? (
+          <div className="rounded-xl border border-warn/35 bg-warn/10 p-3.5 text-sm">
+            <p className="font-medium text-fg">
+              Cần thêm vào Màn hình chính trước trên iOS
+            </p>
+            <p className="mt-1 text-xs leading-relaxed text-muted">
+              Hãy hoàn tất 3 bước ở hướng dẫn phía trên, sau đó mở biểu tượng Angiday từ Màn hình chính để bật thông báo.
+            </p>
+          </div>
+        ) : effectivePermission === 'granted' ? (
+          <div className="rounded-xl border border-good/30 bg-good/10 p-3.5 text-sm">
+            <p className="font-medium text-good">Thông báo đã được bật</p>
+            <p className="mt-1 text-xs leading-relaxed text-muted">
+              Thiết bị đã cấp quyền thông báo. Angiday sẽ gửi gợi ý theo khung giờ ăn bạn đã cài đặt.
+            </p>
+          </div>
+        ) : effectivePermission === 'denied' ? (
+          <div className="rounded-xl border border-warn/35 bg-warn/10 p-3.5 text-sm">
+            <p className="font-medium text-fg">Trình duyệt đang chặn thông báo</p>
+            <p className="mt-1 text-xs leading-relaxed text-muted">
+              Để bật lại, hãy mở biểu tượng ổ khóa / Cài đặt trang web trên thanh địa chỉ, chuyển mục Thông báo sang &ldquo;Cho phép&rdquo; rồi tải lại trang.
+            </p>
+          </div>
+        ) : effectivePermission === 'unsupported' ? (
+          <div className="rounded-xl border border-line bg-surface-2/60 p-3.5 text-sm">
+            <p className="font-medium text-fg">Trình duyệt chưa hỗ trợ Web Push</p>
+            <p className="mt-1 text-xs leading-relaxed text-muted">
+              Bạn vẫn có thể mở Angiday trực tiếp mỗi bữa ăn. Để nhận thông báo đẩy, hãy dùng Chrome trên Android hoặc Safari (iOS 16.4+) sau khi thêm vào Màn hình chính.
+            </p>
+          </div>
+        ) : deferred ? (
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-surface-2/60 p-3.5 text-sm">
+            <p className="text-xs text-muted">
+              Đã tạm bỏ qua. Bạn có thể bật thông báo bất cứ lúc nào trong trang Cài đặt.
+            </p>
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              onClick={() => setDeferred(false)}
+            >
+              Xem lại
+            </Button>
+          </div>
+        ) : (
+          <div className="flex flex-wrap items-center gap-2.5">
+            <Button
+              type="button"
+              onClick={handleRequestPermission}
+              disabled={requesting}
+            >
+              <Bell className="h-4 w-4" aria-hidden="true" />
+              {requesting ? 'Đang xin quyền…' : 'Bật thông báo gợi ý'}
+            </Button>
+            <Button
+              type="button"
+              variant="ghost"
+              onClick={() => setDeferred(true)}
+            >
+              Để sau
+            </Button>
+          </div>
+        )}
+      </CardContent>
+
+      <Toast
+        open={toast.open}
+        message={toast.message}
+        tone={toast.tone}
+        onClose={toast.dismiss}
+      />
+    </Card>
+  );
+}
