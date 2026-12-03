@@ -1,0 +1,17 @@
+begin;
+select plan(5);
+insert into auth.users (id, aud, role) values ('30000000-0000-0000-0000-000000000001', 'authenticated', 'authenticated');
+select is((select count(*)::integer from public.profiles where user_id = '30000000-0000-0000-0000-000000000001'), 1, 'signup creates profile');
+insert into public.user_settings (user_id) values ('30000000-0000-0000-0000-000000000001');
+insert into public.anchors (user_id, name, lat, lng) values ('30000000-0000-0000-0000-000000000001', 'fixture', 0, 0);
+insert into public.eat_history (user_id, dish_id, eaten_at) values ('30000000-0000-0000-0000-000000000001', 'phobo', now());
+insert into public.suggestions (user_id, dish_id, meal) values ('30000000-0000-0000-0000-000000000001', 'phobo', 'trua');
+insert into public.push_subscriptions (user_id, endpoint, p256dh, auth) values ('30000000-0000-0000-0000-000000000001', 'fixture', 'fixture', 'fixture');
+insert into public.feedback (user_id, restaurant_id, positive) select '30000000-0000-0000-0000-000000000001', id, true from public.restaurants limit 1;
+delete from auth.users where id = '30000000-0000-0000-0000-000000000001';
+select is((select count(*)::integer from public.profiles where user_id = '30000000-0000-0000-0000-000000000001'), 0, 'profile removed');
+select is((select count(*)::integer from public.user_settings where user_id = '30000000-0000-0000-0000-000000000001'), 0, 'settings removed');
+select is((select (select count(*) from public.anchors where user_id = '30000000-0000-0000-0000-000000000001') + (select count(*) from public.eat_history where user_id = '30000000-0000-0000-0000-000000000001'))::integer, 0, 'anchors and history removed');
+select is((select (select count(*) from public.suggestions where user_id = '30000000-0000-0000-0000-000000000001') + (select count(*) from public.push_subscriptions where user_id = '30000000-0000-0000-0000-000000000001') + (select count(*) from public.feedback where user_id = '30000000-0000-0000-0000-000000000001'))::integer, 0, 'suggestions, push subscriptions and feedback removed');
+select * from finish();
+rollback;

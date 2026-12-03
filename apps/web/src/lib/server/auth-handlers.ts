@@ -1,0 +1,58 @@
+interface AuthAdapter {
+  magic(email: string, callback: string): Promise<void>;
+  google(callback: string): Promise<string>;
+  exchange(code: string): Promise<void>;
+  user(): Promise<{ id: string } | null>;
+  signOut(): Promise<void>;
+}
+interface Dependencies { client(): Promise<AuthAdapter>; deleteUser(id: string): Promise<void>; appOrigin: string }
+function json(value: unknown, status = 200): Response { return Response.json(value, { status, headers: { 'Cache-Control': 'no-store' } }); }
+function mutationCheck(request: Request, origin: string): Response | null {
+  const source = request.headers.get('origin');
+  if (source && source !== origin) return json({ error: 'Nguồn yêu cầu không hợp lệ.' }, 403);
+  if (request.headers.get('content-type')?.split(';', 1)[0].trim().toLowerCase() !== 'application/json') return json({ error: 'Yêu cầu phải dùng JSON.' }, 415);
+  return null;
+}
+async function body(request: Request): Promise<Record<string, unknown> | null> {
+  try { const data: unknown = await request.json(); return data && typeof data === 'object' && !Array.isArray(data) ? data as Record<string, unknown> : null; } catch { return null; }
+}
+export function safeNext(value: string | null): string {
+  if (!value || !value.startsWith('/') || value.startsWith('//') || value.includes('\\') || [...value].some(c => c.charCodeAt(0) < 32 || c.charCodeAt(0) === 127)) return '/app';
+  try { const url = new URL(value, 'https://local.invalid'); return url.origin === 'https://local.invalid' ? url.pathname + url.search + url.hash : '/app'; } catch { return '/app'; }
+}
+export function isProtectedPath(path: string): boolean { return ['/app', '/settings', '/onboarding', '/s'].some(prefix => path === prefix || path.startsWith(prefix + '/')); }
+export function createAuthHandlers(deps: Dependencies) {
+  const callback = `${deps.appOrigin}/api/auth/callback`;
+  return {
+    magic: async (request: Request): Promise<Response> => {
+      const denied = mutationCheck(request, deps.appOrigin); if (denied) return denied;
+      const value = (await body(request))?.email;
+      if (typeof value !== 'string' || value.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)) return json({ error: 'Email không hợp lệ.' }, 400);
+      try { await (await deps.client()).magic(value, callback); return json({ ok: true }); }
+      catch { return json({ error: 'Không thể gửi liên kết. Hãy thử lại.' }, 503); }
+    },
+    google: async (request: Request): Promise<Response> => {
+      const denied = mutationCheck(request, deps.appOrigin); if (denied) return denied;
+      try { return json({ url: await (await deps.client()).google(callback) }); } catch { return json({ error: 'Không thể đăng nhập Google. Hãy thử lại.' }, 503); }
+    },
+    callback: async (request: Request): Promise<Response> => {
+      const url = new URL(request.url), code = url.searchParams.get('code');
+      if (code) { try { await (await deps.client()).exchange(code); return Response.redirect(new URL(safeNext(url.searchParams.get('next')), deps.appOrigin), 303); } catch { /* Redirect without exposing auth details. */ } }
+      return Response.redirect(new URL('/login?error=auth', deps.appOrigin), 303);
+    },
+    signOut: async (request: Request): Promise<Response> => {
+      const denied = mutationCheck(request, deps.appOrigin); if (denied) return denied;
+      try { await (await deps.client()).signOut(); return json({ ok: true }); } catch { return json({ error: 'Không thể đăng xuất. Hãy thử lại.' }, 503); }
+    },
+    deleteAccount: async (request: Request): Promise<Response> => {
+      const denied = mutationCheck(request, deps.appOrigin); if (denied) return denied;
+      try {
+        const auth = await deps.client(), user = await auth.user();
+        if (!user) return json({ error: 'Vui lòng đăng nhập.' }, 401);
+        await deps.deleteUser(user.id);
+        try { await auth.signOut(); } catch { /* Deletion already succeeded; tokens will expire. */ }
+        return json({ ok: true });
+      } catch { return json({ error: 'Không thể xóa tài khoản. Hãy thử lại.' }, 503); }
+    },
+  };
+}
