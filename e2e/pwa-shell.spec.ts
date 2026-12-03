@@ -174,3 +174,63 @@ test.describe('A2.2 PWA shell, manifest, and install guidance', () => {
     }
   });
 });
+
+test.describe('A5.2 Landing / Welcome page (/welcome)', () => {
+  test('renders honest copy, zero data-collection forms, key links, and passes axe at 360/390/768/1280px in dark & light', async ({
+    page,
+  }) => {
+    const consoleErrors: string[] = [];
+    page.on('console', (msg) => {
+      if (msg.type() === 'error') consoleErrors.push(msg.text());
+    });
+    page.on('pageerror', (err) => consoleErrors.push(String(err)));
+
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+
+    for (const width of [360, 390, 768, 1280]) {
+      await page.setViewportSize({ width, height: 860 });
+      await page.goto('/welcome', { waitUntil: 'networkidle' });
+
+      if (width === 390) {
+        await expect(
+          page.getByRole('heading', { level: 1 }),
+        ).toContainText('hôm nay ăn gì');
+        await expect(page.locator('form')).toHaveCount(0);
+        await expect(page.locator('input')).toHaveCount(0);
+        await expect(
+          page.getByRole('link', { name: /Đăng nhập \/ Tạo tài khoản/i }),
+        ).toHaveAttribute('href', '/login');
+        await expect(
+          page.getByRole('link', { name: /Xem hướng dẫn cài PWA/i }),
+        ).toHaveAttribute('href', '/install');
+        await expect(
+          page.getByText(/thông báo tiêu chuẩn của hệ điều hành/i),
+        ).toBeVisible();
+      }
+
+      for (const theme of ['dark', 'light'] as const) {
+        await page.evaluate((t) => {
+          document.documentElement.setAttribute('data-theme', t);
+        }, theme);
+
+        const overflow = await page.evaluate(
+          () => document.documentElement.scrollWidth > window.innerWidth,
+        );
+        expect(overflow, `/welcome overflow at ${width}px ${theme}`).toBe(
+          false,
+        );
+
+        const axe = await new AxeBuilder({ page }).analyze();
+        const blocking = axe.violations.filter(
+          (v) => v.impact === 'serious' || v.impact === 'critical',
+        );
+        expect(
+          blocking,
+          `/welcome axe violations at ${width}px ${theme}`,
+        ).toEqual([]);
+      }
+    }
+
+    expect(consoleErrors, 'zero console/page errors on /welcome').toEqual([]);
+  });
+});
