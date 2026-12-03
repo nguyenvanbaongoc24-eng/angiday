@@ -32,6 +32,7 @@ select
   count(*) filter (where delivery_status = 'failed') as failed,
   count(*) filter (where delivery_status = 'missed') as missed_over_20m,
   count(*) filter (where delivery_status = 'unknown') as unknown_timeout,
+  count(*) filter (where delivery_status = 'deferred') as deferred,
   round(
     100.0 * count(*) filter (where delivery_status = 'sent') / nullif(count(*), 0),
     1
@@ -97,13 +98,15 @@ order by usage_day desc
 limit 14;
 ```
 
-### 2.5. Lịch sử chạy `pg_cron` & lượt gọi Edge Function ước tính (30 ngày)
+### 2.5. Lịch sử chạy `pg_cron`, Structured Logs & lượt gọi Edge Function
+
+*(Lưu ý: Vì mục 3 dọn `cron.job_run_details` cũ hơn 14 ngày, hãy dùng **Supabase Dashboard → Edge Functions → Usage** làm nguồn chính cho tổng lượt gọi 30 ngày so với ngưỡng 350.000/500.000; log JSON có cấu trúc `{event, claimed, processed}` xem trực tiếp tại **Edge Functions → scheduler → Logs**. Tỷ lệ mở thông báo đẩy `push open rate` hiện chưa lưu cột `opened_at` để tối giản dữ liệu và bảo vệ quyền riêng tư — có thể bổ sung sau nếu cần.)*
 
 ```sql
--- Số lượt pg_cron gọi Edge Function trong 30 ngày gần nhất (cảnh báo >= 350.000)
+-- Số lượt pg_cron gọi Edge Function trong kỳ lưu giữ gần nhất
 select
-  count(*) as cron_runs_30d,
-  count(*) filter (where status <> 'succeeded') as cron_errors_30d,
+  count(*) as cron_runs,
+  count(*) filter (where status <> 'succeeded') as cron_errors,
   round(100.0 * count(*) / 500000.0, 2) as est_edge_quota_pct,
   case
     when count(*) >= 350000 then 'CANH_BAO_TREN_70_PHAN_TRAM'

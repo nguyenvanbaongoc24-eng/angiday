@@ -24,9 +24,9 @@ Danh sách tuần tự các việc **CHỈ chủ dự án thực hiện được
 
 ## Bước 2 — Sinh cặp khóa VAPID cho Web Push
 
-Chạy trên máy cục bộ (file đầu ra không nằm trong Git):
+Chạy trên máy cục bộ (tham số vị trí; file đầu ra không nằm trong Git):
 ```bash
-node apps/web/scripts/generate-vapid.mjs --out=.vapid.local.env
+node apps/web/scripts/generate-vapid.mjs .vapid.local.env
 ```
 - **Kết quả mong đợi:** Tạo file `.vapid.local.env` (quyền `0600`) chứa `NEXT_PUBLIC_VAPID_PUBLIC_KEY` (công khai) và `VAPID_PRIVATE_KEY` (bí mật). Đặt thêm `VAPID_SUBJECT=mailto:<email-của-bạn>`. Xóa file tạm sau khi đã nhập vào nhà cung cấp.
 
@@ -52,34 +52,26 @@ node apps/web/scripts/generate-vapid.mjs --out=.vapid.local.env
    ```bash
    node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
    ```
-2. Đặt **Edge Function Secrets**:
+2. Đặt **4 Edge Function Secrets** *(Supabase tự động bơm `SUPABASE_URL` và `SUPABASE_SERVICE_ROLE_KEY`, đồng thời chặn đặt thủ công biến có tiền tố `SUPABASE_`)*:
    ```bash
    supabase secrets set \
-     SUPABASE_URL="https://<PROJECT_REF>.supabase.co" \
-     SUPABASE_SERVICE_ROLE_KEY="<SERVICE_ROLE_KEY>" \
      VAPID_PUBLIC_KEY="<NEXT_PUBLIC_VAPID_PUBLIC_KEY>" \
      VAPID_PRIVATE_KEY="<VAPID_PRIVATE_KEY>" \
      VAPID_SUBJECT="mailto:<email-của-bạn>" \
      ANGIDAY_CRON_SECRET="<CHUỖI_BÍ_MẬT_64_KÝ_TỰ>"
    ```
-3. Lưu URL và bí mật cron vào **Supabase Vault** (chạy trong *SQL Editor*):
-   ```sql
-   select vault.create_secret(
-     'https://<PROJECT_REF>.supabase.co/functions/v1/scheduler',
-     'angiday_scheduler_url'
-   );
-   select vault.create_secret(
-     '<CHUỖI_BÍ_MẬT_64_KÝ_TỰ>',
-     'angiday_scheduler_secret'
-   );
-   ```
-- **Kết quả mong đợi:** `supabase secrets list` hiển thị đủ 6 biến; trong *Vault* thấy 2 mục `angiday_scheduler_url` và `angiday_scheduler_secret`.
+3. Lưu URL và bí mật cron qua giao diện **Supabase Dashboard → Integrations → Vault → Add new secret** *(không dán secret trực tiếp vào SQL Editor để tránh lưu lại trong lịch sử truy vấn)*:
+   - Tên `angiday_scheduler_url` → giá trị `https://<PROJECT_REF>.supabase.co/functions/v1/scheduler`
+   - Tên `angiday_scheduler_secret` → giá trị `<CHUỖI_BÍ_MẬT_64_KÝ_TỰ>`
+- **Kết quả mong đợi:** `supabase secrets list` hiển thị đủ 4 biến ứng dụng (`VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`, `ANGIDAY_CRON_SECRET`); trong *Vault* thấy 2 mục `angiday_scheduler_url` và `angiday_scheduler_secret`.
 
 ---
 
-## Bước 5 — Deploy Edge Function `scheduler`
+## Bước 5 — Build & Deploy Edge Function `scheduler`
 
+Build bundle trước (vì file `_shared/scheduler.generated.mjs` nằm trong `.gitignore`), sau đó deploy:
 ```bash
+pnpm --filter @angiday/scheduler build:edge
 supabase functions deploy scheduler --no-verify-jwt
 ```
 *(Bắt buộc `--no-verify-jwt` vì hàm tự xác thực bằng header `x-angiday-cron` so sánh timing-safe với `ANGIDAY_CRON_SECRET`.)*
