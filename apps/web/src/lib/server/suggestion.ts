@@ -1,4 +1,4 @@
-import { evaluate, getLunarDay, pick, reasonsFor, shuffle } from '@angiday/engine';
+import { evaluate, getLunarDay, pick, reasonsFor, shuffle, suggestionSeed } from '@angiday/engine';
 import type { Context, Dish, Meal } from '@angiday/engine';
 import type { WeatherResult } from './weather';
 
@@ -17,7 +17,6 @@ export interface SuggestionRepository {
 interface Options { repository: SuggestionRepository; weather: { get(lat: number, lng: number): Promise<WeatherResult> }; now?: () => Date }
 export class SuggestionError extends Error { constructor(public code: string) { super(code); } }
 function localDay(date: Date): string { return new Date(date.getTime() + 7 * 3_600_000).toISOString().slice(0, 10); }
-function seedFor(input: string): number { let h = 2166136261; for (let i = 0; i < input.length; i++) h = Math.imul(h ^ input.charCodeAt(i), 16777619); return h >>> 0; }
 function distance(lat1: number, lng1: number, lat2: number, lng2: number): number {
   const toRad = Math.PI / 180, dLat = (lat2 - lat1) * toRad, dLng = (lng2 - lng1) * toRad;
   const a = Math.sin(dLat / 2) ** 2 + Math.cos(lat1 * toRad) * Math.cos(lat2 * toRad) * Math.sin(dLng / 2) ** 2;
@@ -40,7 +39,7 @@ export function createSuggestionService({ repository, weather, now = () => new D
       dishes.push({ ...dish, restaurant: { name: r.name, rating: r.rating, reviewCount: r.reviewCount, distanceM: knownDistance(r) } });
     }
     const ctx: Context = { dishes, meal, weather: forecast.weather, temperatureC: forecast.temperature, lunar: lunar.day === 1 ? 'mung1' : lunar.day === 15 ? 'ram' : 'thuong', settings: data.settings, history: data.history, anchors: { home: anchor.name, work: anchor.name } };
-    const defaultSeed = seedFor(`${userId}:${day}:${meal}`);
+    const defaultSeed = suggestionSeed(userId, day, meal);
     const eligible = evaluate(ctx).filter(x => !x.drop);
     const existing = data.selection && eligible.find(x => x.d.id === data.selection!.dishId && chosenRestaurants.get(x.d.id)?.id === data.selection!.restaurantId);
     let current = existing || pick(ctx, defaultSeed).sel;
