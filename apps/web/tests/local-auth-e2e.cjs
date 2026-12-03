@@ -66,7 +66,7 @@ async function findLink(email, seen) {
   await pause(1500);
   stage = 'signin'; await signIn();
   stage = 'fixtures';
-  checked(await admin.from('user_settings').insert({ user_id: userId }));
+  checked(await admin.from('user_settings').insert({ user_id: userId, location_consent_granted: true }));
   checked(await admin.from('anchors').insert({ user_id: userId, name: 'fixture', lat: 0, lng: 0 }));
   checked(await admin.from('eat_history').insert({ user_id: userId, dish_id: 'phobo', eaten_at: new Date().toISOString() }));
   checked(await admin.from('suggestions').insert({ user_id: userId, dish_id: 'phobo', meal: 'trua' }));
