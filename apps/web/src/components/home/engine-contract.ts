@@ -10,7 +10,7 @@ import type {
   Restaurant as EngineRestaurant,
   ShuffleResult,
   Weather,
-} from '../../../../../packages/engine/src';
+} from '@angiday/engine';
 import type { DishIllustrationData } from '../lockscreen/dish-art';
 
 export type {

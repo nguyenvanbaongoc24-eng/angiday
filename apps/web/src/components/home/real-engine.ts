@@ -5,7 +5,7 @@ import {
   reasonsFor,
   shortWhy,
   shuffle,
-} from '../../../../../packages/engine/src';
+} from '@angiday/engine';
 import type { Meal, SuggestionEngine, Weather } from './engine-contract';
 
 export { DEFAULT_MIN_REVIEWS };
@@ -25,7 +25,10 @@ export const WEATHER_META: Record<Weather, { tempC: number; label: string }> = {
   mat: { tempC: 28, label: 'Dịu mát 28°C' },
 };
 
-export function formatDistance(meters: number): string {
+export function formatDistance(meters: number | null): string {
+  if (meters === null) {
+    return 'Chưa có khoảng cách';
+  }
   if (meters >= 1000) {
     return `${(meters / 1000).toFixed(1).replace('.', ',')} km`;
   }

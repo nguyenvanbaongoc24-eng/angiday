@@ -7,7 +7,11 @@ import {
   type Weather,
 } from './engine-contract';
 import { INITIAL_HISTORY, SEED_DISHES } from './mock-dishes';
-import { DEFAULT_MIN_REVIEWS, realSuggestionEngine } from './real-engine';
+import {
+  DEFAULT_MIN_REVIEWS,
+  formatDistance,
+  realSuggestionEngine,
+} from './real-engine';
 
 function makeContext(overrides: Partial<Context> = {}): Context {
   return {
@@ -100,5 +104,11 @@ describe('realSuggestionEngine (@angiday/engine adapter, A4.1)', () => {
     );
     expect(next.sel).not.toBeNull();
     expect(next.sel?.d.id).not.toBe(first.sel?.d.id);
+  });
+
+  it('formats nullable distanceM from C1.2 engine contract cleanly', () => {
+    expect(formatDistance(null)).toBe('Chưa có khoảng cách');
+    expect(formatDistance(350)).toBe('350 m');
+    expect(formatDistance(1250)).toBe('1,3 km');
   });
 });
