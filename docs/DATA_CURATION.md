@@ -1,0 +1,78 @@
+# Quy trình kiểm duyệt & điền dữ liệu quán ăn thật (TP.HCM)
+
+> Tài liệu dành cho chủ sản phẩm và cộng tác viên xây dựng danh sách quán ăn curated trong `data/restaurants.csv` (dựa trên mẫu `data/restaurants.template.csv`).
+
+## 1. Quy tắc pháp lý & điều khoản (BẮT BUỘC)
+
+- **KHÔNG sao chép hàng loạt đánh giá, điểm số, hình ảnh hoặc nội dung từ Google Maps, Foody, ShopeeFood, GrabFood hay bất kỳ nền tảng bên thứ ba nào vào cơ sở dữ liệu.**
+- Điểm `angiday_rating` và nhận xét `review_note` **phải do chính đội ngũ Angiday hoặc cộng tác viên tự chấm và tự viết** sau khi ăn thử hoặc xác minh thực tế.
+- Tọa độ chỉ lấy từ **OpenStreetMap (OSM / Overpass API)** hoặc **khảo sát thực địa** (GPS điện thoại tại quán).
+- Ảnh món ăn trong ứng dụng dùng minh họa SVG chung, không lấy ảnh quán của người dùng trên Google.
+
+---
+
+## 2. Tiêu chí chọn quán
+
+1. **Khu vực Phase 1:** Thành phố Hồ Chí Minh (khung tọa độ vĩ độ `10.3 – 11.2`, kinh độ `106.3 – 107.1`).
+2. **Chất lượng:** Ưu tiên quán đạt **`angiday_rating ≥ 4.0`** (thang `1.0 – 5.0`), sạch sẽ, ổn định, dễ tìm đường.
+3. **Độ tin cậy:** Ưu tiên quán đã **ăn thử trực tiếp** hoặc có ít nhất một người trong nhóm xác nhận đang còn hoạt động.
+4. **Độ tươi dữ liệu:** Mỗi dòng bắt buộc có `verified_at` (`YYYY-MM-DD`) và `verified_by`. Dữ liệu quá **90 ngày** chưa xác minh lại sẽ bị `pnpm data:check` báo lỗi để rà soát định kỳ.
+
+---
+
+## 3. Bảng mô tả các cột (`data/restaurants.template.csv`)
+
+Lưu file dạng **UTF-8** (giữ nguyên dấu tiếng Việt). Nếu giá trị chứa dấu phẩy (`,`), bọc trong dấu ngoặc kép (`"..."`).
+
+| Cột | Bắt buộc | Quy cách & kiểm tra tự động |
+|---|---|---|
+| `slug` | Có | Mã duy nhất của quán, chỉ gồm chữ thường không dấu, số và dấu gạch ngang (`^[a-z0-9-]+$`). |
+| `name` | Có | Tên quán bằng tiếng Việt có dấu. Không trùng `(name + district)`. |
+| `district` | Có | Quận / Huyện / TP. Thủ Đức tại TP.HCM (ví dụ: `Quận 1`, `Quận 3`, `TP. Thủ Đức`). |
+| `address` | Có | Địa chỉ đầy đủ dễ tìm. |
+| `lat` | Có | Vĩ độ dạng số thập phân, **tối thiểu 5 chữ số thập phân** (ví dụ `10.77689`), nằm trong `[10.3, 11.2]`. |
+| `lng` | Có | Kinh độ dạng số thập phân, **tối thiểu 5 chữ số thập phân** (ví dụ `106.70091`), nằm trong `[106.3, 107.1]`. Không trùng vị trí `< 30 m` với quán khác. |
+| `angiday_rating` | Có | Điểm do đội Angiday tự chấm, số trong khoảng `1.0 – 5.0` (mặc định khuyến nghị `≥ 4.0`). |
+| `review_note` | Nên có | Nhận xét ngắn (1–2 câu tiếng Việt) do người điền tự viết, không sao chép từ nền tảng khác. |
+| `source_notes` | Có | Nguồn xác minh vị trí/thông tin (ví dụ: `OSM Overpass + ăn thử`, `Khảo sát thực địa`). |
+| `verified_at` | Có | Ngày xác minh định dạng `YYYY-MM-DD`, không vượt quá hiện tại và không cũ hơn **90 ngày**. |
+| `verified_by` | Có | Tên hoặc mã người xác minh (ví dụ: `ngoc`, `minh`). |
+| `dish_ids` | Có | Danh sách mã món cách nhau bằng dấu chấm phẩy `;` (ví dụ `comchay;launam`). Mọi mã phải tồn tại trong `data/dishes.seed.json`. |
+| `price_range` | Tùy chọn | Khoảng giá tham khảo VND (ví dụ `45000-75000`). |
+| `is_placeholder` | Có | `false` cho quán thật đã xác minh; `true` cho dữ liệu mẫu. |
+
+---
+
+## 4. Ví dụ 3 dòng hợp lệ
+
+```csv
+slug,name,district,address,lat,lng,angiday_rating,review_note,source_notes,verified_at,verified_by,dish_ids,price_range,is_placeholder
+pho-le-nha-q1,Phở Lệ Nhà (Mẫu),Quận 1,"123 Đường Mẫu, Phường Bến Nghé, Quận 1, TP.HCM",10.77689,106.70091,4.6,"Nước dùng thanh, thịt tái mềm, phục vụ nhanh buổi sáng.",OSM Overpass + khảo sát mẫu,2026-12-03,ngoc,phobo,55000-75000,true
+com-tam-ba-ghien-q1,Cơm Tấm Ba Ghiền (Mẫu),Quận 1,"45 Đường Mẫu, Phường Đa Kao, Quận 1, TP.HCM",10.78842,106.69514,4.5,"Sườn nướng vừa lửa, cơm tơi, ăn trưa rất no.",Khảo sát thực địa mẫu,2026-12-03,ngoc,comtam,50000-70000,true
+chay-tinh-tam-q3,Chay Tịnh Tâm (Mẫu),Quận 3,"88 Đường Mẫu, Phường Võ Thị Sáu, Quận 3, TP.HCM",10.78315,106.68742,4.7,"Đồ chay thanh đạm, nhiều món mặn chay cho mùng 1 và rằm.",OSM Overpass + ăn thử mẫu,2026-12-03,ngoc,comchay;launam,45000-85000,true
+```
+
+---
+
+## 5. Quy trình sử dụng bộ công cụ
+
+### Bước 1: Tạo danh sách ứng viên từ OpenStreetMap (tùy chọn)
+```bash
+node scripts/osm-candidates.mjs --bbox=10.76,106.68,10.79,106.71 --out=data/candidates.csv
+```
+Script xuất file CSV ứng viên chỉ có `name`, `district`, `address`, `lat`, `lng`, `source_notes=OSM Overpass`. Các cột `angiday_rating`, `review_note`, `verified_at`, `verified_by`, `dish_ids`, `price_range` được để **TRỐNG** để con người duyệt và điền.
+
+### Bước 2: Duyệt quán & lưu vào `data/restaurants.csv`
+Sao chép `data/restaurants.template.csv` thành `data/restaurants.csv`, điền các quán đã xác minh (đặt `is_placeholder=false`).
+
+### Bước 3: Kiểm tra chất lượng dữ liệu trước khi commit
+```bash
+pnpm data:check
+```
+Lệnh sẽ kiểm tra `data/restaurants.template.csv` và `data/restaurants.csv` (nếu có), báo lỗi chi tiết theo từng số dòng bằng tiếng Việt và làm fail CI nếu có lỗi.
+
+### Bước 4: Xuất sang cấu trúc tương thích `dishes.seed.json`
+```bash
+node scripts/restaurants-to-seed.mjs --in=data/restaurants.csv --out=data/curated.seed.json
+```
+Script chỉ chạy khi file CSV đầu vào vượt qua `data:check` với 0 lỗi.

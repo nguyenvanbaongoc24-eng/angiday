@@ -1,0 +1,4 @@
+slug,name,district,address,lat,lng,angiday_rating,review_note,source_notes,verified_at,verified_by,dish_ids,price_range,is_placeholder
+pho-le-nha-q1,Phở Lệ Nhà (Mẫu),Quận 1,"123 Đường Mẫu, Phường Bến Nghé, Quận 1, TP.HCM",10.77689,106.70091,4.6,"Nước dùng thanh, thịt tái mềm, phục vụ nhanh buổi sáng.",OSM Overpass + khảo sát mẫu,2026-12-03,ngoc,phobo,55000-75000,true
+com-tam-ba-ghien-q1,Cơm Tấm Ba Ghiền (Mẫu),Quận 1,"45 Đường Mẫu, Phường Đa Kao, Quận 1, TP.HCM",10.78842,106.69514,4.5,"Sườn nướng vừa lửa, cơm tơi, ăn trưa rất no.",Khảo sát thực địa mẫu,2026-12-03,ngoc,comtam,50000-70000,true
+chay-tinh-tam-q3,Chay Tịnh Tâm (Mẫu),Quận 3,"88 Đường Mẫu, Phường Võ Thị Sáu, Quận 3, TP.HCM",10.78315,106.68742,4.7,"Đồ chay thanh đạm, nhiều món mặn chay cho mùng 1 và rằm.",OSM Overpass + ăn thử mẫu,2026-12-03,ngoc,comchay;launam,45000-85000,true
