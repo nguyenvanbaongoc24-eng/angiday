@@ -8,4 +8,5 @@ dist/
 *.tsbuildinfo
 coverage/
 e2e/screenshots/
+playwright-report/
 test-results/

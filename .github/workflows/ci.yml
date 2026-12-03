@@ -42,3 +42,58 @@ jobs:
         run: |
           supabase db reset
           supabase test db
+  e2e:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Get Playwright version
+        id: pw
+        shell: bash
+        run: echo "version=$(node -p "require('./node_modules/@playwright/test/package.json').version")" >> "$GITHUB_OUTPUT"
+      - name: Cache Playwright browsers
+        id: pw-cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ steps.pw.outputs.version }}
+      - name: Install Playwright Chromium
+        run: pnpm exec playwright install --with-deps chromium
+      - name: Build production web app
+        run: pnpm --filter @angiday/web build
+      - name: Run Playwright + axe-core against production server
+        shell: bash
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: http://127.0.0.1:54399
+          NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: e2e-anon-key
+          NEXT_PUBLIC_APP_URL: http://localhost:3000
+        run: |
+          node e2e/mock-supabase-auth.mjs &
+          MOCK_PID=$!
+          pnpm --filter @angiday/web exec next start -p 3000 &
+          SRV_PID=$!
+          cleanup() {
+            kill "$SRV_PID" "$MOCK_PID" 2>/dev/null || true
+          }
+          trap cleanup EXIT
+          for i in $(seq 1 45); do
+            if curl -sf http://localhost:3000/ >/dev/null; then
+              break
+            fi
+            sleep 1
+          done
+          pnpm exec playwright test e2e/home-screen.spec.ts e2e/pwa-shell.spec.ts e2e/auth-flow.spec.ts e2e/full-journey.spec.ts
+      - name: Upload Playwright report and failure screenshots
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-e2e-artifacts
+          path: |
+            playwright-report/
+            test-results/
+          retention-days: 7
