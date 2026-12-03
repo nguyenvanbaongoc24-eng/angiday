@@ -45,6 +45,7 @@ jobs:
           supabase test db
   e2e:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -73,6 +74,7 @@ jobs:
           NEXT_PUBLIC_SUPABASE_URL: http://127.0.0.1:54399
           NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: e2e-anon-key
           NEXT_PUBLIC_APP_URL: http://localhost:3000
+          PLAYWRIGHT_PROD_CI: "1"
         run: |
           node e2e/mock-supabase-auth.mjs &
           MOCK_PID=$!
@@ -82,13 +84,19 @@ jobs:
             kill "$SRV_PID" "$MOCK_PID" 2>/dev/null || true
           }
           trap cleanup EXIT
+          SERVER_READY=0
           for i in $(seq 1 45); do
             if curl -sf http://localhost:3000/ >/dev/null; then
+              SERVER_READY=1
               break
             fi
             sleep 1
           done
-          pnpm exec playwright test e2e/home-screen.spec.ts e2e/pwa-shell.spec.ts e2e/auth-flow.spec.ts e2e/full-journey.spec.ts
+          if [ "$SERVER_READY" -ne 1 ]; then
+            echo "::error::Production Next.js server at http://localhost:3000 did not become ready within 45 seconds."
+            exit 1
+          fi
+          pnpm exec playwright test
       - name: Upload Playwright report and failure screenshots
         if: failure()
         uses: actions/upload-artifact@v4
