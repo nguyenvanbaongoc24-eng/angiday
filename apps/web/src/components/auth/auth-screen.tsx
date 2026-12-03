@@ -138,6 +138,15 @@ export function AuthScreen({ service = localAuthService }: AuthScreenProps) {
           </div>
         ) : null}
 
+        {error ? (
+          <div
+            role="alert"
+            className="rounded-xl border border-bad/40 bg-bad/10 px-4 py-3 text-xs text-bad"
+          >
+            {error}
+          </div>
+        ) : null}
+
         {redirectedFromProtected && !session ? (
           <div
             role="status"
@@ -259,12 +268,6 @@ export function AuthScreen({ service = localAuthService }: AuthScreenProps) {
                           className="min-h-[42px] w-full rounded-xl border border-line bg-bg-2 px-3 py-2 text-sm text-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
                         />
                       </div>
-
-                      {error ? (
-                        <p role="alert" className="text-xs text-bad">
-                          {error}
-                        </p>
-                      ) : null}
 
                       <Button
                         type="submit"
