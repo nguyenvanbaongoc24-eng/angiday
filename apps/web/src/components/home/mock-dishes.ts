@@ -1,10 +1,9 @@
 import seedData from '../../../../../data/dishes.seed.json';
 import type {
   AvoidTag,
-  Dish,
-  DishTemp,
-  HistoryEntry,
+  DishTemperature,
   Meal,
+  UiDish,
 } from './engine-contract';
 
 interface RawSeedDish {
@@ -35,19 +34,20 @@ export const AVOID_LABELS: Record<AvoidTag, string> = seedData.avoid as Record<
 export const AVOID_KEYS = Object.keys(AVOID_LABELS) as AvoidTag[];
 
 /**
- * Placeholder dishes loaded from `data/dishes.seed.json`.
- * Demo coordinates match `prototype/angiday-demo.html` (rounded to 3 decimals per privacy rule).
+ * Placeholder seed dishes loaded from `data/dishes.seed.json`.
+ * Per `AGENTS.md` and `C0.2`, placeholder restaurants have `lat: null`, `lng: null`,
+ * and `is_placeholder: true` until verified by the owner.
  */
-export const MOCK_DISHES: Dish[] = (seedData.dishes as RawSeedDish[]).map(
-  (raw, index) => {
+export const SEED_DISHES: UiDish[] = (seedData.dishes as RawSeedDish[]).map(
+  (raw) => {
     const palette = raw.illustration.palette;
     return {
       id: raw.id,
       name: raw.name,
       meals: raw.meals as Meal[],
-      temp: raw.temp as DishTemp,
-      isVeg: raw.is_veg,
-      avoidTags: raw.avoid_tags as AvoidTag[],
+      temp: raw.temp as DishTemperature,
+      veg: raw.is_veg,
+      avoid: raw.avoid_tags as AvoidTag[],
       illustration: {
         kind: raw.illustration.kind === 'plate' ? 'plate' : 'bowl',
         palette: [
@@ -63,19 +63,20 @@ export const MOCK_DISHES: Dish[] = (seedData.dishes as RawSeedDish[]).map(
         area: raw.restaurant.area,
         rating: raw.restaurant.rating,
         reviewCount: raw.restaurant.review_count,
-        distanceMeters: raw.restaurant.demo_distance_m,
-        lat: Number((10.777 + (index % 7) * 0.001).toFixed(3)),
-        lng: Number((106.701 + Math.floor(index / 3) * 0.001).toFixed(3)),
+        distanceM: raw.restaurant.demo_distance_m,
+        lat: null,
+        lng: null,
+        is_placeholder: true,
       },
     };
   },
 );
 
-export const INITIAL_MOCK_HISTORY: HistoryEntry[] = [
-  { dishId: 'comga', daysAgo: 1 },
-  { dishId: 'phobo', daysAgo: 2 },
-  { dishId: 'comtam', daysAgo: 3 },
-  { dishId: 'bunchat', daysAgo: 5 },
-  { dishId: 'bunrieu', daysAgo: 12 },
-  { dishId: 'banhxeo', daysAgo: 20 },
+export const INITIAL_HISTORY: { id: string; ago: number }[] = [
+  { id: 'comga', ago: 1 },
+  { id: 'phobo', ago: 2 },
+  { id: 'comtam', ago: 3 },
+  { id: 'bunchat', ago: 5 },
+  { id: 'bunrieu', ago: 12 },
+  { id: 'banhxeo', ago: 20 },
 ];

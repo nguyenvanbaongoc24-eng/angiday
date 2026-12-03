@@ -2,34 +2,35 @@ export {
   CandidateRanking,
   type CandidateRankingProps,
 } from './candidate-ranking';
-export type {
-  AnchorMap,
-  AvoidTag,
-  Dish,
-  DishTemp,
-  EngineContext,
-  EngineSettings,
-  EvalResult,
-  HistoryEntry,
-  LunarKind,
-  Meal,
-  PickResult,
-  Restaurant,
-  ShuffleResult,
-  SuggestionEngine,
-  WeatherKind,
+export {
+  buildMapDirections,
+  type AvoidTag,
+  type Context,
+  type DishTemperature,
+  type EngineDish,
+  type EngineRestaurant,
+  type EvalResult,
+  type Lunar,
+  type MapDirections,
+  type Meal,
+  type PickResult,
+  type ShuffleResult,
+  type SuggestionEngine,
+  type UiDish,
+  type UiRestaurant,
+  type Weather,
 } from './engine-contract';
 export { HomeScreen, type HomeScreenProps } from './home-screen';
 export {
   AVOID_KEYS,
   AVOID_LABELS,
-  INITIAL_MOCK_HISTORY,
-  MOCK_DISHES,
+  INITIAL_HISTORY,
+  SEED_DISHES,
 } from './mock-dishes';
 export {
+  DEFAULT_MIN_REVIEWS,
   MEAL_META,
   WEATHER_META,
   formatDistance,
-  mockSuggestionEngine,
-  mulberry32,
-} from './mock-engine';
+  realSuggestionEngine,
+} from './real-engine';

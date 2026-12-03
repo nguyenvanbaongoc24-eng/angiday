@@ -21,8 +21,8 @@ export interface NotificationSuggestion {
   distanceText: string;
   anchorName: string;
   shortReason: string;
-  googleMapsUrl: string;
-  appleMapsUrl: string;
+  googleMapsUrl: string | null;
+  appleMapsUrl: string | null;
 }
 
 export interface NotificationCardProps {
@@ -179,33 +179,48 @@ export function NotificationCard({
         </div>
       </div>
 
-      <div className="flex gap-1.5 px-3 pb-3 pt-1">
-        <a
-          href={suggestion.googleMapsUrl}
-          target="_blank"
-          rel="noopener noreferrer"
-          style={{
-            background: theme.btnBg,
-            color: theme.btnFg,
-            borderRadius: `${buttonRadius}px`,
-          }}
-          className="inline-flex min-h-9 flex-1 items-center justify-center px-2 py-2 text-center text-xs font-bold no-underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
-        >
-          Google Maps
-        </a>
-        <a
-          href={suggestion.appleMapsUrl}
-          target="_blank"
-          rel="noopener noreferrer"
-          style={{
-            background: theme.btn2Bg,
-            color: theme.btn2Fg,
-            borderRadius: `${buttonRadius}px`,
-          }}
-          className="inline-flex min-h-9 flex-1 items-center justify-center px-2 py-2 text-center text-xs font-bold no-underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
-        >
-          Apple Maps
-        </a>
+      <div className="flex items-center gap-1.5 px-3 pb-3 pt-1">
+        {suggestion.googleMapsUrl && suggestion.appleMapsUrl ? (
+          <>
+            <a
+              href={suggestion.googleMapsUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              style={{
+                background: theme.btnBg,
+                color: theme.btnFg,
+                borderRadius: `${buttonRadius}px`,
+              }}
+              className="inline-flex min-h-9 flex-1 items-center justify-center px-2 py-2 text-center text-xs font-bold no-underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+            >
+              Google Maps
+            </a>
+            <a
+              href={suggestion.appleMapsUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              style={{
+                background: theme.btn2Bg,
+                color: theme.btn2Fg,
+                borderRadius: `${buttonRadius}px`,
+              }}
+              className="inline-flex min-h-9 flex-1 items-center justify-center px-2 py-2 text-center text-xs font-bold no-underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+            >
+              Apple Maps
+            </a>
+          </>
+        ) : (
+          <span
+            style={{
+              background: theme.btn2Bg,
+              color: theme.muted,
+              borderRadius: `${buttonRadius}px`,
+            }}
+            className="inline-flex min-h-9 flex-1 items-center justify-center px-2.5 py-2 text-center text-[11px] font-medium"
+          >
+            Đang xác minh vị trí quán
+          </span>
+        )}
         {onShuffle ? (
           <button
             type="button"

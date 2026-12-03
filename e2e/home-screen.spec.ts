@@ -9,9 +9,18 @@ test.describe('A1.3 Home screen (/)', () => {
     await page.setViewportSize({ width: 1280, height: 900 });
     await page.goto('/', { waitUntil: 'networkidle' });
 
-    // Current suggestion + 6 Vietnamese reasons + ranking
+    // Current suggestion + 6 Vietnamese reasons + placeholder unverified location guard
     const suggestionCard = page.getByTestId('current-suggestion');
     await expect(suggestionCard).toBeVisible();
+    await expect(page.getByTestId('location-unverified')).toContainText(
+      'Đang xác minh vị trí quán',
+    );
+    await expect(
+      suggestionCard.getByRole('link', { name: /Google Maps/ }),
+    ).toHaveCount(0);
+    await expect(
+      suggestionCard.getByRole('link', { name: /Apple Maps/ }),
+    ).toHaveCount(0);
     const initialDish = (
       await suggestionCard.locator('h3').textContent()
     )?.trim();

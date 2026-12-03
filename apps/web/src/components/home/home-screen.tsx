@@ -5,6 +5,7 @@ import {
   ExternalLink,
   Filter,
   MapPin,
+  MapPinOff,
   RefreshCw,
   RotateCcw,
   SlidersHorizontal,
@@ -24,6 +25,7 @@ import {
   ThemeTuner,
   type NotificationSuggestion,
 } from '../lockscreen';
+import { localSettingsRepository } from '../settings/settings-repository';
 import {
   Button,
   Card,
@@ -41,27 +43,28 @@ import {
   type SegmentedOption,
 } from '../ui';
 import { CandidateRanking } from './candidate-ranking';
-import type {
-  AvoidTag,
-  EngineContext,
-  HistoryEntry,
-  LunarKind,
-  Meal,
-  SuggestionEngine,
-  WeatherKind,
+import {
+  buildMapDirections,
+  type AvoidTag,
+  type Context,
+  type Lunar,
+  type Meal,
+  type SuggestionEngine,
+  type UiDish,
+  type Weather,
 } from './engine-contract';
 import {
   AVOID_KEYS,
   AVOID_LABELS,
-  INITIAL_MOCK_HISTORY,
-  MOCK_DISHES,
+  INITIAL_HISTORY,
+  SEED_DISHES,
 } from './mock-dishes';
 import {
+  DEFAULT_MIN_REVIEWS,
   MEAL_META,
   formatDistance,
-  mockSuggestionEngine,
-} from './mock-engine';
-import { localSettingsRepository } from '../settings/settings-repository';
+  realSuggestionEngine,
+} from './real-engine';
 
 const MEAL_OPTIONS: SegmentedOption<Meal>[] = [
   { value: 'sang', label: 'Sáng' },
@@ -69,13 +72,13 @@ const MEAL_OPTIONS: SegmentedOption<Meal>[] = [
   { value: 'toi', label: 'Tối' },
 ];
 
-const WEATHER_OPTIONS: SegmentedOption<WeatherKind>[] = [
+const WEATHER_OPTIONS: SegmentedOption<Weather>[] = [
   { value: 'nong', label: 'Nắng 35°' },
   { value: 'mua', label: 'Mưa 24°' },
   { value: 'mat', label: 'Dịu 28°' },
 ];
 
-const LUNAR_OPTIONS: SegmentedOption<LunarKind>[] = [
+const LUNAR_OPTIONS: SegmentedOption<Lunar>[] = [
   { value: 'thuong', label: 'Ngày thường' },
   { value: 'mung1', label: 'Mùng 1' },
   { value: 'ram', label: 'Rằm' },
@@ -97,19 +100,19 @@ const DEFAULT_MIN_RATING = 4.0;
 const DEFAULT_REPEAT_WINDOW: 7 | 30 = 7;
 
 export interface HomeScreenProps {
-  /**
-   * Injectable suggestion engine implementing the `packages/engine` contract.
-   * Defaults to `mockSuggestionEngine` until C1.1 merges into `main`.
-   */
+  /** Injectable suggestion engine wired to `@angiday/engine` by default. */
   engine?: SuggestionEngine;
+  /** Injectable dishes catalog; defaults to `SEED_DISHES`. */
+  dishes?: UiDish[];
 }
 
 export function HomeScreen({
-  engine = mockSuggestionEngine,
+  engine = realSuggestionEngine,
+  dishes = SEED_DISHES,
 }: HomeScreenProps) {
   const [meal, setMeal] = React.useState<Meal>('trua');
-  const [weather, setWeather] = React.useState<WeatherKind>('mua');
-  const [lunar, setLunar] = React.useState<LunarKind>('thuong');
+  const [weather, setWeather] = React.useState<Weather>('mua');
+  const [lunar, setLunar] = React.useState<Lunar>('thuong');
   const [seed, setSeed] = React.useState<number>(3);
   const [avoid, setAvoid] = React.useState<AvoidTag[]>(DEFAULT_AVOIDS);
   const [repeatWindowDays, setRepeatWindowDays] = React.useState<7 | 30>(
@@ -121,7 +124,7 @@ export function HomeScreen({
     work: 'Công ty',
   });
   const [history, setHistory] =
-    React.useState<HistoryEntry[]>(INITIAL_MOCK_HISTORY);
+    React.useState<{ id: string; ago: number }[]>(INITIAL_HISTORY);
   const [lockscreenPrefs, setLockscreenPrefs] =
     React.useState<LockscreenPreferences>(DEFAULT_LOCKSCREEN_PREFS);
   const toast = useToast();
@@ -139,21 +142,27 @@ export function HomeScreen({
     });
   }, []);
 
-  const ctx = React.useMemo<EngineContext>(
+  const dishById = React.useMemo(
+    () => new Map(dishes.map((d) => [d.id, d])),
+    [dishes],
+  );
+
+  const ctx = React.useMemo<Context>(
     () => ({
+      dishes,
       meal,
       weather,
       lunar,
       settings: {
         avoid,
-        repeatWindowDays,
+        window: repeatWindowDays,
         minRating,
+        minReviews: DEFAULT_MIN_REVIEWS,
       },
       history,
       anchors,
-      dishes: MOCK_DISHES,
     }),
-    [meal, weather, lunar, avoid, repeatWindowDays, minRating, history, anchors],
+    [dishes, meal, weather, lunar, avoid, repeatWindowDays, minRating, history, anchors],
   );
 
   const pickResult = React.useMemo(
@@ -161,51 +170,64 @@ export function HomeScreen({
     [engine, ctx, seed],
   );
 
-  const selected = pickResult.selected;
+  const selected = pickResult.sel;
+  const selectedUiDish = selected ? dishById.get(selected.d.id) ?? null : null;
+  const directions = selectedUiDish
+    ? buildMapDirections(selectedUiDish.restaurant)
+    : null;
+
   const reasons = React.useMemo(
     () => (selected ? engine.reasonsFor(selected, ctx) : []),
     [engine, selected, ctx],
   );
 
   const mealInfo = MEAL_META[meal];
-  const anchorName = ctx.anchors[mealInfo.anchor];
+  const anchorName = anchors[mealInfo.anchor];
   const schedule = MEAL_TIMES[meal];
 
   const notificationSuggestion = React.useMemo<NotificationSuggestion | null>(
     () => {
-      if (!selected) return null;
-      const { dish } = selected;
-      const { restaurant } = dish;
+      if (!selected || !selectedUiDish) return null;
+      const { restaurant } = selectedUiDish;
       return {
-        dishName: dish.name,
-        illustration: dish.illustration,
-        isHot: dish.temp === 'nong',
+        dishName: selectedUiDish.name,
+        illustration: selectedUiDish.illustration,
+        isHot: selectedUiDish.temp === 'nong',
         mealLabel: mealInfo.label,
         mealTime: schedule.mealTime,
         restaurantName: restaurant.name,
         rating: restaurant.rating,
-        reviewCount: restaurant.reviewCount,
-        distanceText: formatDistance(restaurant.distanceMeters),
+        reviewCount: restaurant.reviewCount ?? 0,
+        distanceText: formatDistance(restaurant.distanceM),
         anchorName,
         shortReason: engine.shortReasonFor(selected, ctx),
-        googleMapsUrl: `https://www.google.com/maps/dir/?api=1&destination=${restaurant.lat},${restaurant.lng}&travelmode=walking`,
-        appleMapsUrl: `https://maps.apple.com/?daddr=${restaurant.lat},${restaurant.lng}&dirflg=w`,
+        googleMapsUrl: directions?.googleMapsUrl ?? null,
+        appleMapsUrl: directions?.appleMapsUrl ?? null,
       };
     },
-    [selected, mealInfo.label, schedule.mealTime, anchorName, engine, ctx],
+    [
+      selected,
+      selectedUiDish,
+      mealInfo.label,
+      schedule.mealTime,
+      anchorName,
+      engine,
+      ctx,
+      directions,
+    ],
   );
 
   const handleShuffle = React.useCallback(() => {
-    const next = engine.shuffle(ctx, selected?.dish.id ?? null, seed);
+    const next = engine.shuffle(ctx, selected?.d.id ?? null, seed);
     setSeed(next.seed);
   }, [engine, ctx, selected, seed]);
 
   const handleEatSelected = React.useCallback(() => {
     if (!selected) return;
-    const dish = selected.dish;
+    const dish = selected.d;
     setHistory((prev) => [
-      { dishId: dish.id, daysAgo: 0 },
-      ...prev.filter((item) => item.dishId !== dish.id),
+      { id: dish.id, ago: 0 },
+      ...prev.filter((item) => item.id !== dish.id),
     ]);
     toast.show(
       `Đã ghi "${dish.name}". Món này sẽ không lặp lại trong ${repeatWindowDays} ngày tới.`,
@@ -223,14 +245,9 @@ export function HomeScreen({
     setAvoid(DEFAULT_AVOIDS);
     setRepeatWindowDays(DEFAULT_REPEAT_WINDOW);
     setMinRating(DEFAULT_MIN_RATING);
-    setHistory(INITIAL_MOCK_HISTORY);
+    setHistory(INITIAL_HISTORY);
     toast.show('Đã đặt lại bộ lọc mặc định.', 'info');
   };
-
-  const dishById = React.useMemo(
-    () => new Map(MOCK_DISHES.map((d) => [d.id, d.name])),
-    [],
-  );
 
   return (
     <div className="min-h-screen px-4 py-5 pb-12 sm:px-6 lg:px-8">
@@ -304,7 +321,10 @@ export function HomeScreen({
               href="/install"
               className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-line bg-surface-2 px-3 py-1.5 text-xs font-semibold text-fg transition-colors hover:border-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
             >
-              <Smartphone className="h-3.5 w-3.5 text-accent" aria-hidden="true" />
+              <Smartphone
+                className="h-3.5 w-3.5 text-accent"
+                aria-hidden="true"
+              />
               Cài ứng dụng
             </Link>
             <AuthHeaderControl />
@@ -418,7 +438,7 @@ export function HomeScreen({
                     </div>
                   </div>
 
-                  {selected && notificationSuggestion ? (
+                  {selected && selectedUiDish && notificationSuggestion ? (
                     <div className="space-y-4">
                       {/* Highlighted current suggestion summary */}
                       <div
@@ -431,21 +451,21 @@ export function HomeScreen({
                               {mealInfo.label} · {schedule.mealTime}
                             </p>
                             <h3 className="font-display text-xl font-bold text-fg">
-                              {selected.dish.name}
+                              {selectedUiDish.name}
                             </h3>
                             <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted">
                               <span className="font-semibold text-fg">
-                                {selected.dish.restaurant.name}
+                                {selectedUiDish.restaurant.name}
                               </span>
                               <span className="inline-flex items-center gap-1">
                                 <Star
                                   className="h-3.5 w-3.5 text-warn"
                                   aria-hidden="true"
                                 />
-                                {selected.dish.restaurant.rating.toFixed(1)} (
-                                {selected.dish.restaurant.reviewCount.toLocaleString(
-                                  'vi-VN',
-                                )}
+                                {selectedUiDish.restaurant.rating.toFixed(1)} (
+                                {(
+                                  selectedUiDish.restaurant.reviewCount ?? 0
+                                ).toLocaleString('vi-VN')}
                                 )
                               </span>
                               <span className="inline-flex items-center gap-1">
@@ -459,32 +479,45 @@ export function HomeScreen({
                             </p>
                           </div>
 
-                          <div className="flex flex-wrap gap-2">
-                            <a
-                              href={notificationSuggestion.googleMapsUrl}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="inline-flex min-h-[36px] items-center gap-1.5 rounded-xl bg-gradient-to-br from-accent to-accent-end px-3 py-1.5 text-xs font-semibold text-accent-ink transition-opacity hover:opacity-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+                          {directions ? (
+                            <div className="flex flex-wrap gap-2">
+                              <a
+                                href={directions.googleMapsUrl}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="inline-flex min-h-[36px] items-center gap-1.5 rounded-xl bg-gradient-to-br from-accent to-accent-end px-3 py-1.5 text-xs font-semibold text-accent-ink transition-opacity hover:opacity-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+                              >
+                                Google Maps
+                                <ExternalLink
+                                  className="h-3.5 w-3.5"
+                                  aria-hidden="true"
+                                />
+                              </a>
+                              <a
+                                href={directions.appleMapsUrl}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="inline-flex min-h-[36px] items-center gap-1.5 rounded-xl border border-line bg-surface px-3 py-1.5 text-xs font-semibold text-fg transition-colors hover:border-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+                              >
+                                Apple Maps
+                                <ExternalLink
+                                  className="h-3.5 w-3.5"
+                                  aria-hidden="true"
+                                />
+                              </a>
+                            </div>
+                          ) : (
+                            <span
+                              data-testid="location-unverified"
+                              className="inline-flex min-h-[36px] items-center gap-1.5 rounded-xl border border-line bg-surface px-3 py-1.5 text-xs font-medium text-muted"
                             >
-                              Google Maps
-                              <ExternalLink
-                                className="h-3.5 w-3.5"
+                              <MapPinOff
+                                className="h-3.5 w-3.5 shrink-0"
                                 aria-hidden="true"
                               />
-                            </a>
-                            <a
-                              href={notificationSuggestion.appleMapsUrl}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="inline-flex min-h-[36px] items-center gap-1.5 rounded-xl border border-line bg-surface px-3 py-1.5 text-xs font-semibold text-fg transition-colors hover:border-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
-                            >
-                              Apple Maps
-                              <ExternalLink
-                                className="h-3.5 w-3.5"
-                                aria-hidden="true"
-                              />
-                            </a>
-                          </div>
+                              Đang xác minh vị trí quán
+                            </span>
+                          )}
                         </div>
                       </div>
 
@@ -535,7 +568,7 @@ export function HomeScreen({
                   <CandidateRanking
                     mealLabel={mealInfo.label}
                     candidates={pickResult.all}
-                    selectedDishId={selected?.dish.id ?? null}
+                    selectedDishId={selected?.d.id ?? null}
                   />
                 </div>
               </TabsContent>
@@ -575,16 +608,14 @@ export function HomeScreen({
                   </p>
                   <div className="flex flex-wrap gap-2 pt-1">
                     {history.map((entry) => {
-                      const inWindow = entry.daysAgo < repeatWindowDays;
+                      const inWindow = entry.ago < repeatWindowDays;
                       return (
                         <span
-                          key={entry.dishId}
+                          key={entry.id}
                           className={`inline-flex items-center rounded-full border border-line bg-bg-2 px-3 py-1 text-xs font-medium text-fg ${inWindow ? '' : 'opacity-50'}`}
                         >
-                          {dishById.get(entry.dishId) ?? entry.dishId} ·{' '}
-                          {entry.daysAgo === 0
-                            ? 'hôm nay'
-                            : `${entry.daysAgo} ngày`}
+                          {dishById.get(entry.id)?.name ?? entry.id} ·{' '}
+                          {entry.ago === 0 ? 'hôm nay' : `${entry.ago} ngày`}
                         </span>
                       );
                     })}
