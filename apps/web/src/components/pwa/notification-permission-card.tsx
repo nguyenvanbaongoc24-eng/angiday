@@ -73,9 +73,17 @@ export function NotificationPermissionCard({
     if (detected.notificationPermission === 'granted' && !overridePermission) {
       pushService
         .getCurrentSubscription()
-        .then((sub) => setSubscribed(Boolean(sub)))
+        .then(async (sub) => {
+          if (!sub) {
+            setSubscribed(false);
+            return;
+          }
+          // Re-bind existing device subscription to current signed-in user on mount.
+          const sync = await pushService.resyncForCurrentUser();
+          setSubscribed(sync.ok ? sync.subscribed : false);
+        })
         .catch(() => {
-          // Ignore detection error.
+          setSubscribed(false);
         });
     }
   }, [overridePermission, pushService]);
@@ -105,6 +113,7 @@ export function NotificationPermissionCard({
     Boolean(env && env.platform === 'ios' && !env.isStandalone);
 
   const handleSubscribe = async () => {
+    if (overridePermission) return;
     setPushBusy(true);
     setPushError(null);
     try {
@@ -122,6 +131,7 @@ export function NotificationPermissionCard({
   };
 
   const handleUnsubscribe = async () => {
+    if (overridePermission) return;
     setPushBusy(true);
     setPushError(null);
     try {
@@ -130,6 +140,8 @@ export function NotificationPermissionCard({
         setSubscribed(false);
         toast.show('Đã hủy đăng ký thông báo đẩy trên thiết bị này.', 'info');
       } else {
+        const remaining = await pushService.getCurrentSubscription();
+        setSubscribed(Boolean(remaining));
         setPushError(result.errorMessage);
         toast.show(result.errorMessage, 'warn');
       }

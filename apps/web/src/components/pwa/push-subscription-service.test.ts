@@ -10,6 +10,8 @@ import {
 const SAMPLE_ENDPOINT = 'https://fcm.googleapis.com/fcm/send/sample-token';
 const SAMPLE_VAPID =
   'BEl62iUYgUivxIkv69yViEuiBIa-Ib9-SkvMeAtA3LFgDzkrxZJjSgSnfckjBJuBkr3qBUYIHBQFLXYp5Nksh8U';
+const SAMPLE_P256DH = 'A'.repeat(87);
+const SAMPLE_AUTH = 'a'.repeat(22);
 
 function makeMockSub(
   endpoint = SAMPLE_ENDPOINT,
@@ -19,7 +21,7 @@ function makeMockSub(
     endpoint,
     toJSON: () => ({
       endpoint,
-      keys: { p256dh: 'test-p256dh-key', auth: 'test-auth-secret' },
+      keys: { p256dh: SAMPLE_P256DH, auth: SAMPLE_AUTH },
     }),
     unsubscribe: unsubscribeImpl,
   };
@@ -61,7 +63,7 @@ describe('A4.3 PushSubscriptionService & sign-out detachment', () => {
         credentials: 'same-origin',
         body: JSON.stringify({
           endpoint: SAMPLE_ENDPOINT,
-          keys: { p256dh: 'test-p256dh-key', auth: 'test-auth-secret' },
+          keys: { p256dh: SAMPLE_P256DH, auth: SAMPLE_AUTH },
         }),
       }),
     );
@@ -176,5 +178,36 @@ describe('A4.3 PushSubscriptionService & sign-out detachment', () => {
     const res = await auth.signOut();
     expect(res.ok).toBe(true);
     expect(order).toEqual(['push.unsubscribe', 'POST /api/auth/signout']);
+  });
+
+  it('reuses existing browser subscription without creating a duplicate', async () => {
+    const fetchMock = vi.fn(async () => new Response(JSON.stringify({ ok: true }), { status: 200 }));
+    const adapter = makeAdapter({
+      getExistingSubscription: vi.fn(async () => makeMockSub()),
+    });
+    const service = createPushSubscriptionService({
+      fetchImpl: fetchMock,
+      adapter,
+      vapidPublicKey: SAMPLE_VAPID,
+    });
+
+    const result = await service.subscribe();
+    expect(result).toEqual({ ok: true, subscribed: true });
+    expect(adapter.subscribeBrowser).not.toHaveBeenCalled();
+  });
+
+  it('reports error instead of full opt-out when browser sub.unsubscribe() returns false', async () => {
+    const fetchMock = vi.fn(async () => new Response(JSON.stringify({ ok: true }), { status: 200 }));
+    const service = createPushSubscriptionService({
+      fetchImpl: fetchMock,
+      adapter: makeAdapter({
+        getExistingSubscription: vi.fn(async () =>
+          makeMockSub(SAMPLE_ENDPOINT, vi.fn(async () => false)),
+        ),
+      }),
+    });
+
+    const result = await service.unsubscribe();
+    expect(result.ok).toBe(false);
   });
 });

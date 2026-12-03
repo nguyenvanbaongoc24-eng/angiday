@@ -191,7 +191,17 @@ export function createPushSubscriptionService(
         };
       }
 
-      let sub = await adapter.getExistingSubscription();
+      let sub: PushSubscriptionLike | null = null;
+      try {
+        sub = await adapter.getExistingSubscription();
+      } catch {
+        return {
+          ok: false,
+          code: 'server_error',
+          errorMessage:
+            'Không thể kiểm tra đăng ký thông báo trên trình duyệt. Hãy thử lại.',
+        };
+      }
       if (!sub) {
         const vapidKey = getVapidKey().trim();
         if (!vapidKey) {
@@ -268,14 +278,23 @@ export function createPushSubscriptionService(
         }
       }
 
+      let browserOk = false;
       try {
-        await sub.unsubscribe();
+        browserOk = await sub.unsubscribe();
       } catch {
-        // Ignore browser unsubscribe errors if already detached.
+        browserOk = false;
       }
 
       if (!serverOk) {
         return { ok: false, code: 'server_error', errorMessage: serverError };
+      }
+      if (!browserOk) {
+        return {
+          ok: false,
+          code: 'server_error',
+          errorMessage:
+            'Đã xóa trên máy chủ nhưng trình duyệt chưa hủy hoàn tất đăng ký thông báo. Hãy thử lại.',
+        };
       }
       return { ok: true, subscribed: false };
     },
