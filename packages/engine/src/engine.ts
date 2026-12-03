@@ -14,11 +14,19 @@ function lastAgo(ctx: Context, id: string): number | null {
   return ages.length ? Math.min(...ages) : null;
 }
 export function evaluate(ctx: Context): EvalResult[] {
+  const blocked = new Set(
+    (ctx.settings.blockedRestaurants ?? []).map(entry => entry.trim().toLowerCase()).filter(Boolean),
+  );
   return ctx.dishes.filter(d => d.meals.includes(ctx.meal)).map(d => {
     const bad = d.avoid.filter(a => ctx.settings.avoid.includes(a));
     const ago = lastAgo(ctx, d.id); const spot = d.restaurant;
+    const isBlocked = blocked.size > 0 && (
+      (spot.id ? blocked.has(spot.id.trim().toLowerCase()) : false) ||
+      blocked.has(spot.name.trim().toLowerCase())
+    );
     let drop: string | null = null;
     if (bad.length) drop = 'Kiêng: ' + bad.map(a => labels[a]).join(', ');
+    else if (isBlocked) drop = 'Quán đã bị ẩn (2 lần không hài lòng)';
     else if (ctx.lunar === 'mung1' && d.avoid.some(a => a === 'vit' || a === 'thitcho')) drop = 'Mùng 1 âm: tránh thịt vịt, thịt chó';
     else if (ago !== null && ago < ctx.settings.window) drop = ago === 0 ? 'Vừa chọn hôm nay' : `Mới ăn ${ago} ngày trước`;
     else if (spot.rating < ctx.settings.minRating) drop = `Quán ${spot.rating.toFixed(1)}★, dưới ngưỡng ${ctx.settings.minRating.toFixed(1)}★`;

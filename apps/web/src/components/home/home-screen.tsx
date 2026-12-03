@@ -11,6 +11,8 @@ import {
   SlidersHorizontal,
   Smartphone,
   Star,
+  ThumbsDown,
+  ThumbsUp,
 } from 'lucide-react';
 import Link from 'next/link';
 import * as React from 'react';
@@ -132,6 +134,9 @@ export function HomeScreen({
   });
   const [history, setHistory] =
     React.useState<{ id: string; ago: number }[]>(INITIAL_HISTORY);
+  const [negativeCounts, setNegativeCounts] = React.useState<
+    Record<string, number>
+  >({});
   const [lockscreenPrefs, setLockscreenPrefs] =
     React.useState<LockscreenPreferences>(DEFAULT_LOCKSCREEN_PREFS);
   const loadedSettingsRef = React.useRef<UserSettingsRecord | undefined>(
@@ -211,6 +216,14 @@ export function HomeScreen({
     [dishes],
   );
 
+  const blockedRestaurants = React.useMemo(
+    () =>
+      Object.entries(negativeCounts)
+        .filter(([, count]) => count >= 2)
+        .map(([name]) => name),
+    [negativeCounts],
+  );
+
   const ctx = React.useMemo<Context>(
     () => ({
       dishes,
@@ -222,11 +235,23 @@ export function HomeScreen({
         window: repeatWindowDays,
         minRating,
         minReviews: DEFAULT_MIN_REVIEWS,
+        blockedRestaurants,
       },
       history,
       anchors,
     }),
-    [dishes, meal, weather, lunar, avoid, repeatWindowDays, minRating, history, anchors],
+    [
+      dishes,
+      meal,
+      weather,
+      lunar,
+      avoid,
+      repeatWindowDays,
+      minRating,
+      blockedRestaurants,
+      history,
+      anchors,
+    ],
   );
 
   const pickResult = React.useMemo(
@@ -305,11 +330,34 @@ export function HomeScreen({
     );
   };
 
+  const handleFeedback = (positive: boolean) => {
+    if (!selectedUiDish) return;
+    const restaurantName = selectedUiDish.restaurant.name;
+    if (positive) {
+      toast.show(`Cảm ơn bạn đã đánh giá hài lòng quán "${restaurantName}".`, 'success');
+      return;
+    }
+    const nextCount = (negativeCounts[restaurantName] ?? 0) + 1;
+    setNegativeCounts((prev) => ({ ...prev, [restaurantName]: nextCount }));
+    if (nextCount >= 2) {
+      toast.show(
+        `Đã ẩn quán "${restaurantName}" khỏi gợi ý của bạn (2 lần không hài lòng).`,
+        'warn',
+      );
+    } else {
+      toast.show(
+        `Đã ghi nhận góp ý về quán "${restaurantName}". Thêm 1 lần không hài lòng nữa quán sẽ bị ẩn.`,
+        'info',
+      );
+    }
+  };
+
   const handleResetFilters = () => {
     setAvoid(DEFAULT_AVOIDS);
     setRepeatWindowDays(DEFAULT_REPEAT_WINDOW);
     setMinRating(DEFAULT_MIN_RATING);
     setHistory(INITIAL_HISTORY);
+    setNegativeCounts({});
     toast.show('Đã đặt lại bộ lọc mặc định.', 'info');
   };
 
@@ -583,6 +631,35 @@ export function HomeScreen({
                               Đang xác minh vị trí quán
                             </span>
                           )}
+                        </div>
+
+                        <div
+                          className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-line/70 pt-3"
+                          data-testid="restaurant-feedback-bar"
+                        >
+                          <span className="text-xs text-muted">
+                            Quán này có ổn không? (2 lần không hài lòng sẽ tự ẩn riêng cho bạn)
+                          </span>
+                          <div className="flex items-center gap-2">
+                            <Button
+                              type="button"
+                              variant="secondary"
+                              size="sm"
+                              onClick={() => handleFeedback(true)}
+                            >
+                              <ThumbsUp className="h-3.5 w-3.5" aria-hidden="true" />
+                              Hài lòng
+                            </Button>
+                            <Button
+                              type="button"
+                              variant="secondary"
+                              size="sm"
+                              onClick={() => handleFeedback(false)}
+                            >
+                              <ThumbsDown className="h-3.5 w-3.5" aria-hidden="true" />
+                              Không hài lòng
+                            </Button>
+                          </div>
                         </div>
                       </div>
 
