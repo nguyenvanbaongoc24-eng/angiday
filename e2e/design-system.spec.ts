@@ -69,11 +69,13 @@ test.describe('A1.1 Design system (/design)', () => {
     const themeTab = page.getByRole('tab', { name: 'Giao diện' });
     await themeTab.click();
     await expect(themeTab).toHaveAttribute('aria-selected', 'true');
-    await expect(page.getByText(/Aurora Cyan/)).toBeVisible();
+    await expect(page.getByText(/Chọn 1 trong 5 theme/)).toBeVisible();
 
     // Toast trigger
     await page.getByRole('button', { name: 'Tôi chọn món này' }).click();
-    await expect(page.getByText(/Bún riêu cua/)).toBeVisible();
+    await expect(
+      page.getByText(/Đã chọn món "Bún riêu cua"/),
+    ).toBeVisible();
 
     // Keyboard focus ring visible
     await page.keyboard.press('Tab');
