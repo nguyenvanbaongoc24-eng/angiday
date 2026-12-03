@@ -16,11 +16,19 @@ begin
     raise exception 'unauthorized' using errcode = '42501';
   end if;
 
-  if p_endpoint is null or char_length(p_endpoint) = 0 or char_length(p_endpoint) > 2048 then
+  if p_endpoint is null
+    or char_length(p_endpoint) = 0
+    or char_length(p_endpoint) > 2048
+    or p_endpoint !~ '^https://(fcm\.googleapis\.com|updates\.push\.services\.mozilla\.com|[a-z0-9]([a-z0-9-]*\.)+push\.apple\.com)/'
+  then
     raise exception 'invalid endpoint' using errcode = '22023';
   end if;
 
-  if p_p256dh is null or char_length(p_p256dh) = 0 or p_auth is null or char_length(p_auth) = 0 then
+  if p_p256dh is null
+    or p_p256dh !~ '^[A-Za-z0-9_-]{87}$'
+    or p_auth is null
+    or p_auth !~ '^[A-Za-z0-9_-]{22}$'
+  then
     raise exception 'invalid push keys' using errcode = '22023';
   end if;
 
@@ -33,5 +41,5 @@ begin
 end;
 $$;
 
-revoke all on function public.upsert_push_subscription(text, text, text) from public;
+revoke all on function public.upsert_push_subscription(text, text, text) from public, anon;
 grant execute on function public.upsert_push_subscription(text, text, text) to authenticated;
