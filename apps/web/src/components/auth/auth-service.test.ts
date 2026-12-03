@@ -1,21 +1,74 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { isValidEmail, sanitizeNextPath } from './auth-contract';
-import { localAuthService } from './auth-service';
+import { createAuthService } from './auth-service';
 
-describe('auth contract & localAuthService (A2.3)', () => {
-  it('validates emails and rejects malformed addresses', async () => {
+describe('auth contract & createAuthService (A4.4 connected to C2.1)', () => {
+  it('validates emails client-side before calling POST /api/auth/magic-link', async () => {
     expect(isValidEmail('ngoc@example.com')).toBe(true);
     expect(isValidEmail('invalid-email')).toBe(false);
 
-    const bad = await localAuthService.requestMagicLink('not-an-email');
-    expect(bad.ok).toBe(false);
-    expect(bad.errorMessage).toContain('Email');
+    const fetchMock = vi.fn();
+    const service = createAuthService(fetchMock);
 
-    const ok = await localAuthService.requestMagicLink('Ngoc@Example.com');
-    expect(ok).toEqual({ ok: true, pendingMagicLinkEmail: 'ngoc@example.com' });
+    const bad = await service.requestMagicLink('not-an-email');
+    expect(bad.ok).toBe(false);
+    expect(fetchMock).not.toHaveBeenCalled();
+
+    fetchMock.mockResolvedValueOnce(
+      new Response(JSON.stringify({ ok: true }), { status: 200 }),
+    );
+    const ok = await service.requestMagicLink('Ngoc@Example.com');
+    expect(fetchMock).toHaveBeenCalledWith(
+      '/api/auth/magic-link',
+      expect.objectContaining({ method: 'POST' }),
+    );
+    expect(ok).toEqual({
+      ok: true,
+      pendingMagicLinkEmail: 'ngoc@example.com',
+    });
   });
 
-  it('sanitizes next redirect paths against open redirects', () => {
+  it('calls POST /api/auth/google and returns OAuth redirect URL', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response(
+        JSON.stringify({ url: 'https://accounts.google.com/o/oauth2/v2/auth' }),
+        { status: 200 },
+      ),
+    );
+    const service = createAuthService(fetchMock);
+
+    const res = await service.signInWithGoogle();
+    expect(fetchMock).toHaveBeenCalledWith(
+      '/api/auth/google',
+      expect.objectContaining({ method: 'POST' }),
+    );
+    expect(res).toEqual({
+      ok: true,
+      redirectUrl: 'https://accounts.google.com/o/oauth2/v2/auth',
+    });
+  });
+
+  it('calls POST /api/auth/signout and surfaces server errors', async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ ok: true }), { status: 200 }),
+      )
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ error: 'Không thể đăng xuất.' }), {
+          status: 503,
+        }),
+      );
+    const service = createAuthService(fetchMock);
+
+    expect(await service.signOut()).toEqual({ ok: true });
+    expect(await service.signOut()).toEqual({
+      ok: false,
+      errorMessage: 'Không thể đăng xuất.',
+    });
+  });
+
+  it('sanitizes next redirect paths against open redirects and loops', () => {
     expect(sanitizeNextPath('/settings')).toBe('/settings');
     expect(sanitizeNextPath('/onboarding')).toBe('/onboarding');
     expect(sanitizeNextPath('https://evil.example')).toBe('/');
@@ -23,15 +76,5 @@ describe('auth contract & localAuthService (A2.3)', () => {
     expect(sanitizeNextPath('/\\evil.example/phish')).toBe('/');
     expect(sanitizeNextPath('/login')).toBe('/');
     expect(sanitizeNextPath(null)).toBe('/');
-  });
-
-  it('completes magic-link and google stub sign-in flows', async () => {
-    const ml = await localAuthService.completeMagicLinkDemo('ban@angiday.vn');
-    expect(ml.ok).toBe(true);
-    expect(ml.session?.user.provider).toBe('magic-link');
-
-    const g = await localAuthService.signInWithGoogle();
-    expect(g.ok).toBe(true);
-    expect(g.session?.user.provider).toBe('google');
   });
 });

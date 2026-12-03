@@ -1,8 +1,8 @@
+import { AUTH_STORAGE_KEY } from '../auth/auth-service';
 import { localSettingsRepository } from '../settings/settings-repository';
 
 export interface DeleteAccountResult {
   ok: boolean;
-  mode: 'api' | 'stub';
   errorMessage?: string;
 }
 
@@ -10,12 +10,35 @@ export interface AccountService {
   deleteAccount(): Promise<DeleteAccountResult>;
 }
 
+async function readErrorMessage(
+  res: Response,
+  fallback: string,
+): Promise<string> {
+  try {
+    const data = (await res.json()) as { error?: unknown };
+    if (typeof data.error === 'string' && data.error.trim().length > 0) {
+      return data.error;
+    }
+  } catch {
+    // Non-JSON error body; fall through to default message.
+  }
+  return fallback;
+}
+
+function clearLocalUserState(): void {
+  localSettingsRepository.clear();
+  if (typeof window !== 'undefined') {
+    try {
+      window.localStorage.removeItem(AUTH_STORAGE_KEY);
+      window.dispatchEvent(new Event('angiday-auth-change'));
+    } catch {
+      // Ignore storage restrictions.
+    }
+  }
+}
+
 /**
- * Calls the C2.1 account deletion endpoint (`DELETE /api/account`).
- *
- * TODO(C2.1): Once C2.1 merges into `main`, `DELETE /api/account` will return 200/204
- * and remove all user rows from Supabase. Until then, a 404 response falls back to
- * clearing local storage so the UX flow can be verified end-to-end.
+ * Calls the live C2.1 account deletion endpoint (`DELETE /api/account`).
  */
 export function createAccountService(
   fetchImpl: typeof fetch = fetch,
@@ -30,25 +53,26 @@ export function createAccountService(
         });
 
         if (res.ok) {
-          localSettingsRepository.clear();
-          return { ok: true, mode: 'api' };
+          clearLocalUserState();
+          return { ok: true };
         }
 
-        if (res.status === 404) {
-          // C2.1 endpoint not yet deployed in this build — clear local data as stub.
-          localSettingsRepository.clear();
-          return { ok: true, mode: 'stub' };
+        if (res.status === 401) {
+          const msg = await readErrorMessage(
+            res,
+            'Vui lòng đăng nhập trước khi xóa tài khoản.',
+          );
+          return { ok: false, errorMessage: msg };
         }
 
-        return {
-          ok: false,
-          mode: 'api',
-          errorMessage: `Máy chủ trả về mã ${res.status}. Vui lòng thử lại sau.`,
-        };
+        const msg = await readErrorMessage(
+          res,
+          `Không thể xóa tài khoản (mã ${res.status}). Vui lòng thử lại sau.`,
+        );
+        return { ok: false, errorMessage: msg };
       } catch {
         return {
           ok: false,
-          mode: 'api',
           errorMessage: 'Không thể kết nối máy chủ. Kiểm tra mạng và thử lại.',
         };
       }

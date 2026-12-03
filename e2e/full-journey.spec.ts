@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
+import { setMockSupabaseSession } from './auth-helper';
 
 const VIEWPORTS = [
   { name: '360', width: 360, height: 800 },
@@ -21,7 +22,9 @@ const ROUTES = [
 test.describe('A3.1 Full user journey & accessibility verification', () => {
   test('onboarding -> home -> shuffle -> eat -> settings change -> re-suggest -> legal -> delete account', async ({
     page,
+    context,
   }) => {
+    await setMockSupabaseSession(context);
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.setViewportSize({ width: 1280, height: 900 });
 
@@ -117,7 +120,9 @@ test.describe('A3.1 Full user journey & accessibility verification', () => {
   for (const vp of VIEWPORTS) {
     test(`viewport ${vp.name}px (dark & light) across all core routes has 0 overflow and 0 serious/critical axe violations`, async ({
       page,
+      context,
     }) => {
+      await setMockSupabaseSession(context);
       await page.emulateMedia({ reducedMotion: 'reduce' });
       await page.setViewportSize({ width: vp.width, height: vp.height });
 
