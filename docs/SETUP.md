@@ -29,9 +29,11 @@ Local browser E2E: start an isolated, unlinked Supabase stack with Auth and Mail
 
 Uses the C2.1 Supabase project, authenticated session, `NEXT_PUBLIC_SUPABASE_URL`, and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`; no additional account or secret is required. Apply the C2.2 migration through the approved deployment process; it is not applied to cloud by this PR. The API and consent ordering are documented in [API.md](API.md). The Lane A settings UI must support configurable meal anchors and save consent before coordinates (cross-lane issue #31). Final consent wording remains `TODO(legal)`.
 
-## C2.3 — Web Push (planned contract)
+## C2.3 — Web Push
 
-No paid push provider is planned. The owner needs a VAPID key pair and a contact URI. Reserve `NEXT_PUBLIC_VAPID_PUBLIC_KEY` for the browser public key, `VAPID_PRIVATE_KEY` as a server/worker secret, and `VAPID_SUBJECT` for the contact URI. The implementation and exact deployment bindings will be confirmed in C2.3; do not commit generated keys. Android Chrome and installed iOS 16.4+ PWA devices are needed for the task's manual acceptance tests.
+No paid push provider is planned. Run `node apps/web/scripts/generate-vapid.mjs` from the repository root to append a new key pair to `apps/web/.env.local`; the script refuses to overwrite an existing VAPID pair. Set `VAPID_SUBJECT` separately to a contact URI (`mailto:` or `https:`). `NEXT_PUBLIC_VAPID_PUBLIC_KEY` is public; keep `VAPID_PRIVATE_KEY` server-only and never commit generated keys. Set the same values in the server/worker secret store before deployment. Android Chrome and installed iOS 16.4+ PWA devices are needed for the task's manual acceptance tests. Service-worker integration is tracked in cross-lane issue #19.
+
+`POST /api/push/subscribe` requires an authenticated session and JSON `{endpoint, keys: {p256dh, auth}}`; `DELETE` requires JSON `{endpoint}` and deletes only that session's subscription. Both reject mismatched origins. Endpoints are restricted to HTTPS FCM, Mozilla push and Apple push hosts to avoid sending server requests to arbitrary hosts. Subscription endpoints and auth secrets are sensitive and must not be logged. The delivery helper prunes 404/410 responses; other failures are reported without logging subscription material. The service-worker payload contract is `{title, body, icon, data: {suggestionId}}` with click target `/s/{id}`. C2.4 will supply the sending trigger.
 
 ## C2.4 — Scheduler (planned contract)
 
