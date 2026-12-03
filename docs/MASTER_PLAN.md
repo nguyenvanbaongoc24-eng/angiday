@@ -70,11 +70,11 @@ Logic đã chạy trong `prototype/angiday-demo.html` (hàm `evaluate`, `pick`, 
 1. Món thuộc nhóm kiêng của người dùng.
 2. Mùng 1 âm: loại món có tag `vit` hoặc `thitcho`.
 3. Món đã ăn trong cửa sổ tránh lặp (`window` = 7 hoặc 30 ngày).
-4. Quán dưới ngưỡng sao người dùng đặt (mặc định 4.0, cho chỉnh 3.5–4.8) hoặc ít hơn số review tối thiểu.
+4. Quán dưới ngưỡng sao người dùng đặt (mặc định 4.0, cho chỉnh 3.5–4.8), ít hơn số review tối thiểu (mặc định 50, cấu hình trong settings), hoặc thiếu số review.
 
 **Chấm điểm:** điểm nền 10; cộng/trừ theo thời tiết (mưa: món nóng +4, trung tính +1, mát −1; nắng nóng: món mát +4, trung tính +1, nóng −2; dịu mát: nóng +2, trung tính +2, mát +1); món chay +6 vào mùng 1 và rằm; cộng `(rating − 4) × 4`; điểm tối thiểu 1.
 
-**Chọn:** lấy mẫu có trọng số `điểm²`, dùng PRNG có seed (mulberry32) để kết quả tái lập được. "Đổi món khác" tăng seed và thử tối đa 12 lần để ra món khác món hiện tại.
+**Chọn:** lấy mẫu có trọng số `điểm²`, dùng PRNG có seed (mulberry32) để kết quả tái lập được. "Đổi món khác" tăng seed và thử tối đa 12 lần để ra món khác món hiện tại. Nếu vẫn trùng và còn ít nhất hai ứng viên, lấy mẫu có trọng số từ danh sách đã loại món hiện tại bằng PRNG có seed, đảm bảo tái lập.
 
 **Giải thích:** mọi gợi ý phải kèm danh sách lý do bằng tiếng Việt (thời tiết, âm lịch, chu kỳ lặp, sao quán, món kiêng, khoảng cách). Đây là tính năng tạo niềm tin, không được bỏ.
 
