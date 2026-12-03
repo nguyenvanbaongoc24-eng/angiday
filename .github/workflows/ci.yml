@@ -15,6 +15,7 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm data:check
       - run: pnpm test
+      - run: pnpm --filter @angiday/scheduler build:edge
       - run: pnpm build
   database:
     runs-on: ubuntu-latest

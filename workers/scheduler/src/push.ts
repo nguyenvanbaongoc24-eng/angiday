@@ -1,5 +1,5 @@
 import { buildPushPayload, type VapidKeys } from '@block65/webcrypto-web-push';
-import type { PushPayload, PushSubscription } from './runner';
+import type { PushPayload, PushSubscription } from './types';
 
 function allowedEndpoint(endpoint: string): boolean {
   if (endpoint.length > 2048) return false;

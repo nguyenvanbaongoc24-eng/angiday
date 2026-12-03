@@ -1,8 +1,8 @@
 import { createECDH, generateKeyPairSync, randomBytes, randomUUID } from 'node:crypto';
 import { createClient } from '@supabase/supabase-js';
 import { describe, expect, it, vi } from 'vitest';
-import { createSchedulerRepository } from './repository';
-import { runScheduler } from './runner';
+import { createBatchDependencies } from './batch-repository';
+import { processBatch } from './batch';
 
 const url = process.env.NEXT_PUBLIC_SUPABASE_URL, secret = process.env.SUPABASE_SERVICE_ROLE_KEY;
 const enabled = process.env.ANGIDAY_LOCAL_SCHEDULER_TEST === '1' && !!url && !!secret && ['localhost', '127.0.0.1'].includes(new URL(url).hostname);
@@ -27,14 +27,16 @@ describe.skipIf(!enabled)('local scheduler integration', () => {
       check(await client.from('push_subscriptions').insert({ user_id: userId, endpoint: `https://fcm.googleapis.com/fcm/send/${suffix}`, p256dh: browser.getPublicKey().toString('base64url'), auth: randomBytes(16).toString('base64url') }));
       const pair = generateKeyPairSync('ec', { namedCurve: 'prime256v1' }), jwk = pair.privateKey.export({ format: 'jwk' });
       const publicKey = Buffer.concat([Buffer.from([4]), Buffer.from(jwk.x!, 'base64url'), Buffer.from(jwk.y!, 'base64url')]).toString('base64url');
-      const fetcher = vi.fn().mockResolvedValue(new Response(null, { status: 201 }));
-      const weather = { get: vi.fn().mockResolvedValue({ weather: 'mat', temperature: 28, fallback: false }) };
-      const repo = createSchedulerRepository(client, { subject: 'mailto:test@example.invalid', publicKey, privateKey: jwk.d! }, { fetcher, weather });
       const now = new Date('2026-12-03T04:32:00Z');
-      await Promise.all([runScheduler(repo, now), runScheduler(repo, now)]); await runScheduler(repo, now);
-      const rows = check(await client.from('suggestions').select('id,delivery_claimed_at,delivery_status,sent_at').eq('user_id', userId).eq('meal', 'trua'));
+      const fetcher = vi.fn(async (input: RequestInfo | URL) => new URL(String(input)).hostname === 'api.open-meteo.com' ? new Response(JSON.stringify({ current: { weather_code: 0, temperature_2m: 28 } })) : new Response(null, { status: 201 }));
+      const vapid = { subject: 'mailto:test@example.invalid', publicKey, privateKey: jwk.d! };
+      const one = createBatchDependencies(client, vapid, { fetcher, now: () => now.getTime() });
+      const two = createBatchDependencies(client, vapid, { fetcher, now: () => now.getTime() });
+      await Promise.all([processBatch(one, now), processBatch(two, now)]); await processBatch(one, now);
+      const rows = check(await client.from('suggestions').select('id,claimed_at,delivery_status,sent_at').eq('user_id', userId).eq('meal', 'trua'));
       if (!rows) throw new Error('Local fixture failed');
-      expect(rows).toHaveLength(1); expect(rows[0].delivery_status).toBe('sent'); expect(rows[0].delivery_claimed_at).toBeTruthy(); expect(rows[0].sent_at).toBeTruthy(); expect(fetcher).toHaveBeenCalledOnce();
+      expect(rows).toHaveLength(1); expect(rows[0].delivery_status).toBe('sent'); expect(rows[0].claimed_at).toBeTruthy(); expect(rows[0].sent_at).toBeTruthy();
+      expect(fetcher.mock.calls.filter(([input]) => new URL(String(input)).hostname === 'fcm.googleapis.com')).toHaveLength(1);
     } finally {
       if (userId) await client.auth.admin.deleteUser(userId);
       if (dishId) await client.from('dishes').delete().eq('id', dishId);

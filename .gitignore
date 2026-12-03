@@ -10,3 +10,4 @@ coverage/
 e2e/screenshots/
 playwright-report/
 test-results/
+supabase/functions/_shared/scheduler.generated.mjs

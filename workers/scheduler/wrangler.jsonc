@@ -1,6 +1,0 @@
-{
-  "name": "angiday-scheduler",
-  "main": "src/index.ts",
-  "compatibility_date": "2026-11-30",
-  "triggers": { "crons": ["*/5 * * * *"] }
-}
