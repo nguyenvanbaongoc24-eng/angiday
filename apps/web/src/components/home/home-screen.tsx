@@ -705,6 +705,36 @@ export function HomeScreen({
             </Tabs>
           </Card>
         </main>
+
+        <footer className="flex flex-wrap items-center justify-between gap-3 border-t border-line pt-4 text-xs text-muted">
+          <span>Angiday · Gợi ý món ăn TP.HCM</span>
+          <nav aria-label="Liên kết chân trang" className="flex flex-wrap gap-4">
+            <Link
+              href="/welcome"
+              className="hover:text-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+            >
+              Giới thiệu
+            </Link>
+            <Link
+              href="/install"
+              className="hover:text-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+            >
+              Cài PWA
+            </Link>
+            <Link
+              href="/privacy"
+              className="hover:text-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+            >
+              Quyền riêng tư
+            </Link>
+            <Link
+              href="/terms"
+              className="hover:text-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+            >
+              Điều khoản
+            </Link>
+          </nav>
+        </footer>
       </div>
 
       <Toast
