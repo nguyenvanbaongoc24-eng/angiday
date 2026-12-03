@@ -1,15 +1,20 @@
+import {
+  DEFAULT_LOCKSCREEN_PREFS,
+  type LockscreenPreferences,
+} from '../../theme/lockscreen';
 import type { AvoidTag, Meal } from '../home/engine-contract';
 
 /**
  * Typed persistence contract mirroring `user_settings` and `anchors`
  * from C0.2 / C2.2.
  *
- * TODO(C2.2): Swap `localSettingsRepository` with the C2.2 CRUD API client
- * once `GET/PUT /api/settings` and `/api/anchors` merge into `main`.
+ * Flip `NEXT_PUBLIC_USE_REMOTE_SETTINGS=true` (or pass `'remote'` to
+ * `createSettingsRepository`) once C2.2 merges into `main`.
  */
 
 export type LeadMinutes = 15 | 30 | 45;
 export type AnchorKey = 'home' | 'work';
+export type SettingsStorageMode = 'local' | 'remote';
 
 export interface UserSettingsRecord {
   avoid: AvoidTag[];
@@ -20,6 +25,7 @@ export interface UserSettingsRecord {
   locationConsentGranted: boolean;
   locationConsentUpdatedAt: string | null;
   onboardingCompleted: boolean;
+  themePrefs?: LockscreenPreferences;
 }
 
 export interface AnchorRecord {
@@ -37,8 +43,11 @@ export interface SettingsBundle {
 }
 
 export interface SettingsRepository {
+  readonly mode: SettingsStorageMode;
   load(): SettingsBundle;
   save(bundle: SettingsBundle): SettingsBundle;
+  loadAsync(): Promise<SettingsBundle>;
+  saveAsync(bundle: SettingsBundle): Promise<SettingsBundle>;
   clear(): void;
 }
 
@@ -60,6 +69,7 @@ export const DEFAULT_SETTINGS_BUNDLE: SettingsBundle = {
     locationConsentGranted: false,
     locationConsentUpdatedAt: null,
     onboardingCompleted: false,
+    themePrefs: { ...DEFAULT_LOCKSCREEN_PREFS },
   },
   anchors: [
     {

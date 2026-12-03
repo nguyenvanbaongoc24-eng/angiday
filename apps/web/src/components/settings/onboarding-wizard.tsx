@@ -75,7 +75,18 @@ export function OnboardingWizard({
   const toast = useToast();
 
   React.useEffect(() => {
-    setBundle(repository.load());
+    let active = true;
+    repository
+      .loadAsync()
+      .then((loaded) => {
+        if (active) setBundle(loaded);
+      })
+      .catch(() => {
+        // Keep defaults if loading fails.
+      });
+    return () => {
+      active = false;
+    };
   }, [repository]);
 
   const { settings, anchors } = bundle;
@@ -119,17 +130,21 @@ export function OnboardingWizard({
     }));
   };
 
-  const handleComplete = () => {
-    const saved = repository.save({
-      ...bundle,
-      settings: {
-        ...bundle.settings,
-        onboardingCompleted: true,
-      },
-    });
-    setBundle(saved);
-    toast.show('Đã lưu thiết lập ban đầu. Đang chuyển về trang chủ…', 'success');
-    router.push('/');
+  const handleComplete = async () => {
+    try {
+      const saved = await repository.saveAsync({
+        ...bundle,
+        settings: {
+          ...bundle.settings,
+          onboardingCompleted: true,
+        },
+      });
+      setBundle(saved);
+      toast.show('Đã lưu thiết lập ban đầu. Đang chuyển về trang chủ…', 'success');
+      router.push('/');
+    } catch {
+      toast.show('Không thể lưu thiết lập lúc này. Vui lòng thử lại.', 'warn');
+    }
   };
 
   const CurrentIcon = STEP_META[step - 1]?.icon ?? UtensilsCrossed;

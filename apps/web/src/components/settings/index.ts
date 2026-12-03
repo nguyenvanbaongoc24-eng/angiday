@@ -17,11 +17,16 @@ export {
   type LeadMinutes,
   type SettingsBundle,
   type SettingsRepository,
+  type SettingsStorageMode,
   type UserSettingsRecord,
 } from './settings-contract';
 export {
   SETTINGS_STORAGE_KEY,
+  clearLegacyLocalSettings,
+  createSettingsRepository,
+  isRemoteSettingsEnabled,
   localSettingsRepository,
   sanitizeBundle,
+  settingsRepository,
 } from './settings-repository';
 export { SettingsScreen, type SettingsScreenProps } from './settings-screen';

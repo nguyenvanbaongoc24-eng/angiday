@@ -65,7 +65,18 @@ export function SettingsScreen({
   const toast = useToast();
 
   React.useEffect(() => {
-    setBundle(repository.load());
+    let active = true;
+    repository
+      .loadAsync()
+      .then((loaded) => {
+        if (active) setBundle(loaded);
+      })
+      .catch(() => {
+        // Keep defaults if loading fails.
+      });
+    return () => {
+      active = false;
+    };
   }, [repository]);
 
   const { settings, anchors } = bundle;
@@ -112,10 +123,14 @@ export function SettingsScreen({
     }
   };
 
-  const handleSave = () => {
-    const saved = repository.save(bundle);
-    setBundle(saved);
-    toast.show('Đã lưu cài đặt cá nhân.', 'success');
+  const handleSave = async () => {
+    try {
+      const saved = await repository.saveAsync(bundle);
+      setBundle(saved);
+      toast.show('Đã lưu cài đặt cá nhân.', 'success');
+    } catch {
+      toast.show('Không thể lưu cài đặt lúc này. Vui lòng thử lại.', 'warn');
+    }
   };
 
   return (
