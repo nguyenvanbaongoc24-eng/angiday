@@ -601,7 +601,7 @@ export function HomeScreen({
                       <Chip
                         key={tag}
                         selected={avoid.includes(tag)}
-                        onClick={() => handleToggleAvoid(tag)}
+                        onToggle={() => handleToggleAvoid(tag)}
                       >
                         {AVOID_LABELS[tag]}
                       </Chip>

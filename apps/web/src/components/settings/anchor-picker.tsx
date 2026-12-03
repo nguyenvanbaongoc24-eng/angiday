@@ -132,7 +132,7 @@ export function AnchorPicker({
               placeholder={
                 consentGranted
                   ? 'Ví dụ: 123 Nguyễn Huệ, Quận 1, TP.HCM'
-                  : 'Cần đồng ý vị trí bên dưới để tra tọa độ'
+                  : 'Bật đồng ý vị trí phía trên để tra địa chỉ'
               }
               className="min-h-[38px] min-w-0 flex-1 rounded-[10px] border border-line bg-bg-2 px-3 py-2 text-sm text-fg disabled:cursor-not-allowed disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
             />
@@ -142,7 +142,7 @@ export function AnchorPicker({
               size="sm"
               disabled={!consentGranted || searching}
               onClick={() => void handleSearch()}
-              aria-label={`Tra địa chỉ cho ${title}`}
+              aria-label={`Tìm địa chỉ cho ${title}`}
               className="shrink-0"
             >
               <Search className="h-3.5 w-3.5" aria-hidden="true" />

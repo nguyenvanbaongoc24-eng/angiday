@@ -70,6 +70,7 @@ export function InstallGuide({
   const [installing, setInstalling] = React.useState(false);
   const [installedJustNow, setInstalledJustNow] = React.useState(false);
   const toast = useToast();
+  const showToast = toast.show;
 
   React.useEffect(() => {
     const detected = readBrowserPwaEnv();
@@ -84,7 +85,7 @@ export function InstallGuide({
     const handleAppInstalled = () => {
       setDeferredPrompt(null);
       setInstalledJustNow(true);
-      toast.show('Đã cài đặt Angiday lên màn hình chính.', 'success');
+      showToast('Đã cài đặt Angiday lên màn hình chính.', 'success');
     };
 
     window.addEventListener('beforeinstallprompt', handleBeforeInstallPrompt);
@@ -97,7 +98,7 @@ export function InstallGuide({
       );
       window.removeEventListener('appinstalled', handleAppInstalled);
     };
-  }, [onStateDetected, toast]);
+  }, [onStateDetected, showToast]);
 
   const effectiveState: PwaInstallState = installedJustNow
     ? 'installed'
