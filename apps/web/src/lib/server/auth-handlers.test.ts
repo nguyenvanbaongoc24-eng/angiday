@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { createAuthHandlers, isProtectedPath, safeNext } from './auth-handlers';
 
 function setup(user: { id: string } | null = { id: 'verified-user' }) {
-  const auth = { magic: vi.fn().mockResolvedValue(undefined), google: vi.fn().mockResolvedValue('https://auth.example.invalid/authorize'), exchange: vi.fn().mockResolvedValue(undefined), user: vi.fn().mockResolvedValue(user), signOut: vi.fn().mockResolvedValue(undefined) };
+  const auth = { magic: vi.fn().mockResolvedValue(undefined), google: vi.fn().mockResolvedValue('https://auth.example.invalid/authorize'), exchange: vi.fn().mockResolvedValue(undefined), user: vi.fn().mockResolvedValue(user), signOut: vi.fn().mockResolvedValue(undefined), takeMagicSlot: vi.fn().mockResolvedValue(true), recentlyAuthenticated: vi.fn().mockResolvedValue(true) };
   const remove = vi.fn().mockResolvedValue(undefined);
   return { auth, remove, handlers: createAuthHandlers({ client: async () => auth, deleteUser: remove, appOrigin: 'http://localhost:3000' }) };
 }
@@ -14,6 +14,22 @@ describe('auth API', () => {
     expect((await handlers.magic(post('/api/auth/magic-link', { email: 'bad' }))).status).toBe(400);
     expect((await handlers.magic(post('/api/auth/magic-link', { email: 'fixture@example.invalid' }))).status).toBe(200);
     expect(auth.magic).toHaveBeenCalledTimes(1);
+  });
+  it('enforces the distributed magic-link limit and fails closed if it is unavailable', async () => {
+    const { handlers, auth } = setup();
+    auth.takeMagicSlot.mockResolvedValueOnce(false).mockRejectedValueOnce(new Error('unavailable'));
+    expect((await handlers.magic(post('/api/auth/magic-link', { email: 'fixture@example.invalid' }))).status).toBe(429);
+    expect((await handlers.magic(post('/api/auth/magic-link', { email: 'fixture@example.invalid' }))).status).toBe(503);
+    expect(auth.magic).not.toHaveBeenCalled();
+  });
+  it('requires recent authentication before deletion and fails closed on database error', async () => {
+    const { handlers, auth, remove } = setup();
+    auth.recentlyAuthenticated.mockResolvedValueOnce(false).mockRejectedValueOnce(new Error('unavailable'));
+    const request = () => new Request('http://localhost:3000/api/account', { method: 'DELETE' });
+    const expired = await handlers.deleteAccount(request());
+    expect(expired.status).toBe(403); expect((await expired.json()).code).toBe('reauth_required');
+    expect((await handlers.deleteAccount(request())).status).toBe(503);
+    expect(remove).not.toHaveBeenCalled();
   });
   it('starts Google OAuth with a trusted callback and exchanges a code', async () => {
     const { handlers, auth } = setup();

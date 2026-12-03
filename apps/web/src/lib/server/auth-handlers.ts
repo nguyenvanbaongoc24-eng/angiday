@@ -4,6 +4,8 @@ interface AuthAdapter {
   exchange(code: string): Promise<void>;
   user(): Promise<{ id: string } | null>;
   signOut(): Promise<void>;
+  takeMagicSlot(): Promise<boolean>;
+  recentlyAuthenticated(): Promise<boolean>;
 }
 interface Dependencies { client(): Promise<AuthAdapter>; deleteUser(id: string): Promise<void>; appOrigin: string }
 function json(value: unknown, status = 200): Response { return Response.json(value, { status, headers: { 'Cache-Control': 'no-store' } }); }
@@ -30,7 +32,7 @@ export function createAuthHandlers(deps: Dependencies) {
       const denied = mutationCheck(request, deps.appOrigin); if (denied) return denied;
       const value = (await body(request))?.email;
       if (typeof value !== 'string' || value.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)) return json({ error: 'Email không hợp lệ.' }, 400);
-      try { await (await deps.client()).magic(value, callback); return json({ ok: true }); }
+      try { const auth = await deps.client(); if (!(await auth.takeMagicSlot())) return json({ error: 'Quá nhiều yêu cầu. Vui lòng thử lại sau.' }, 429); await auth.magic(value, callback); return json({ ok: true }); }
       catch { return json({ error: 'Không thể gửi liên kết. Hãy thử lại.' }, 503); }
     },
     google: async (request: Request): Promise<Response> => {
@@ -51,6 +53,7 @@ export function createAuthHandlers(deps: Dependencies) {
       try {
         const auth = await deps.client(), user = await auth.user();
         if (!user) return json({ error: 'Vui lòng đăng nhập.' }, 401);
+        if (!(await auth.recentlyAuthenticated())) return json({ error: 'Vui lòng đăng nhập lại trước khi xóa tài khoản.', code: 'reauth_required' }, 403);
         await deps.deleteUser(user.id);
         try { await auth.signOut(); } catch { /* Deletion already succeeded; tokens will expire. */ }
         return json({ ok: true });

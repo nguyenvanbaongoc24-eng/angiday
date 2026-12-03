@@ -11,6 +11,8 @@ export function authHandlers() {
         async google(callback) { const { data, error } = await client.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: callback, skipBrowserRedirect: true } }); if (error || !data.url) throw new Error('Auth unavailable'); return data.url; },
         async exchange(code) { const { error } = await client.auth.exchangeCodeForSession(code); if (error) throw new Error('Auth unavailable'); },
         async user() { const { data, error } = await client.auth.getUser(); return error || !data.user ? null : { id: data.user.id }; },
+        async takeMagicSlot() { const { data, error } = await client.rpc('take_magic_link_slot'); if (error || typeof data !== 'boolean') throw new Error('Auth unavailable'); return data; },
+        async recentlyAuthenticated() { const { data, error } = await client.rpc('current_session_recent'); if (error || typeof data !== 'boolean') throw new Error('Auth unavailable'); return data; },
         async signOut() { const { error } = await client.auth.signOut({ scope: 'local' }); if (error) throw new Error('Auth unavailable'); },
       };
     },

@@ -19,6 +19,8 @@ In Supabase Auth URL Configuration set the Site URL to the app origin and add `<
 
 Run the new migration through the approved deployment process; this PR does not apply migrations to cloud. The signup trigger creates a profile and backfills existing auth users. Deleting an account removes the Auth user and cascades to owned rows in the current schema. Supabase access tokens already issued can remain valid until expiry; endpoints must continue validating identity. Supabase Storage objects owned by a user can block account deletion; storage ownership is outside the current schema and must be addressed if storage is introduced.
 
+The auth-hardening migration creates a shared rolling magic-link limit and checks the current session's creation time for account deletion. It requires no extra account or secret. Configure provider-side Auth rate limits separately: the app-level limit cannot govern requests made directly to the Supabase Auth endpoint. Account deletion requires a session created within 15 minutes; Lane A handles reauthentication guidance (issue #21).
+
 The shared Auth API and protected-route contract is documented in [API.md](API.md). `/login` UI is owned by Lane A.
 
 Local browser E2E: start an isolated, unlinked Supabase stack with Auth and Mailpit, allow `http://127.0.0.1:3000/api/auth/callback`, apply migrations and build the web app. Set the four variables above to the **local** stack values, set `ANGIDAY_LOCAL_AUTH_E2E=1`, then run `node apps/web/tests/local-auth-e2e.cjs`. It refuses non-loopback Supabase and creates/deletes only its own synthetic user and matching local mail. It tests magic-link signup, sign-in, sign-out, protected redirects and deletion in Chromium. It does not exercise real Google OAuth.
