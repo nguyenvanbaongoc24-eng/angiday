@@ -21,12 +21,16 @@ describe('auth API', () => {
     expect(auth.google).toHaveBeenCalledWith('http://localhost:3000/api/auth/callback');
     const response = await handlers.callback(new Request('http://localhost:3000/api/auth/callback?code=fixture'));
     expect(response.status).toBe(303); expect(response.headers.get('location')).toBe('http://localhost:3000/');
+    expect(response.headers.get('cache-control')).toContain('no-store');
     expect(auth.exchange).toHaveBeenCalledWith('fixture');
   });
   it('signs out only the current session', async () => {
     const { handlers, auth } = setup();
     expect((await handlers.signOut(post('/api/auth/signout', {}))).status).toBe(200);
     expect(auth.signOut).toHaveBeenCalledTimes(1);
+    const unauth = setup(null);
+    expect((await unauth.handlers.signOut(post('/api/auth/signout', {}))).status).toBe(401);
+    expect(unauth.auth.signOut).not.toHaveBeenCalled();
   });
   it('deletes only the verified account and rejects unauthenticated deletion', async () => {
     const { handlers, remove } = setup();

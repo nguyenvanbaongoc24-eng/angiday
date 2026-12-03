@@ -7,6 +7,7 @@ interface AuthAdapter {
 }
 interface Dependencies { client(): Promise<AuthAdapter>; deleteUser(id: string): Promise<void>; appOrigin: string }
 function json(value: unknown, status = 200): Response { return Response.json(value, { status, headers: { 'Cache-Control': 'no-store' } }); }
+function redirect(url: URL): Response { return new Response(null, { status: 303, headers: { Location: url.toString(), 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer' } }); }
 function mutationCheck(request: Request, origin: string, allowBodylessDelete = false): Response | null {
   const source = request.headers.get('origin');
   if (source && source !== origin) return json({ error: 'Nguồn yêu cầu không hợp lệ.' }, 403);
@@ -38,12 +39,12 @@ export function createAuthHandlers(deps: Dependencies) {
     },
     callback: async (request: Request): Promise<Response> => {
       const url = new URL(request.url), code = url.searchParams.get('code');
-      if (code) { try { await (await deps.client()).exchange(code); return Response.redirect(new URL(safeNext(url.searchParams.get('next')), deps.appOrigin), 303); } catch { /* Redirect without exposing auth details. */ } }
-      return Response.redirect(new URL('/login?error=auth', deps.appOrigin), 303);
+      if (code) { try { await (await deps.client()).exchange(code); return redirect(new URL(safeNext(url.searchParams.get('next')), deps.appOrigin)); } catch { /* Redirect without exposing auth details. */ } }
+      return redirect(new URL('/login?error=auth', deps.appOrigin));
     },
     signOut: async (request: Request): Promise<Response> => {
       const denied = mutationCheck(request, deps.appOrigin); if (denied) return denied;
-      try { await (await deps.client()).signOut(); return json({ ok: true }); } catch { return json({ error: 'Không thể đăng xuất. Hãy thử lại.' }, 503); }
+      try { const auth = await deps.client(); if (!(await auth.user())) return json({ error: 'Vui lòng đăng nhập.' }, 401); await auth.signOut(); return json({ ok: true }); } catch { return json({ error: 'Không thể đăng xuất. Hãy thử lại.' }, 503); }
     },
     deleteAccount: async (request: Request): Promise<Response> => {
       const denied = mutationCheck(request, deps.appOrigin, true); if (denied) return denied;

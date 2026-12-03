@@ -19,18 +19,13 @@ In Supabase Auth URL Configuration set the Site URL to the app origin and add `<
 
 Run the new migration through the approved deployment process; this PR does not apply migrations to cloud. The signup trigger creates a profile and backfills existing auth users. Deleting an account removes the Auth user and cascades to owned rows in the current schema. Supabase access tokens already issued can remain valid until expiry; endpoints must continue validating identity. Supabase Storage objects owned by a user can block account deletion; storage ownership is outside the current schema and must be addressed if storage is introduced.
 
-Auth API for Lane A, pending consolidation into `docs/API.md` after PR #12 review:
-
-- `POST /api/auth/magic-link` JSON `{email}` requests signup/sign-in; `POST /api/auth/google` JSON `{}` returns `{url}` for browser navigation.
-- `/api/auth/callback` exchanges the PKCE code; success goes to `/`, failure to `/login?error=auth`. `/login` UI is owned by Lane A.
-- `POST /api/auth/signout` JSON `{}` signs out the current session. `DELETE /api/account` with JSON content type deletes the authenticated account; the request body never selects a user.
-- Mutation requests reject a mismatched `Origin`. POST requests require JSON; account DELETE also accepts the existing bodyless same-origin client request. `/app`, `/settings`, `/onboarding` and `/s` paths require a session and redirect to `/login`.
+The shared Auth API and protected-route contract is documented in [API.md](API.md). `/login` UI is owned by Lane A.
 
 Local browser E2E: start an isolated, unlinked Supabase stack with Auth and Mailpit, allow `http://127.0.0.1:3000/api/auth/callback`, apply migrations and build the web app. Set the four variables above to the **local** stack values, set `ANGIDAY_LOCAL_AUTH_E2E=1`, then run `node apps/web/tests/local-auth-e2e.cjs`. It refuses non-loopback Supabase and creates/deletes only its own synthetic user and matching local mail. It tests magic-link signup, sign-in, sign-out, protected redirects and deletion in Chromium. It does not exercise real Google OAuth.
 
 ## C2.2 — Settings
 
-Uses the C2.1 Supabase project, authenticated session, `NEXT_PUBLIC_SUPABASE_URL`, and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`; no additional account or secret is currently required. Meal-anchor mapping and its API depend on PR #12's migration and contract review. Do not assume the C1.2 API already returns `directions: null` for placeholders; that requested behavior remains for PR #12 review.
+Uses the C2.1 Supabase project, authenticated session, `NEXT_PUBLIC_SUPABASE_URL`, and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`; no additional account or secret is currently required. Meal-anchor mapping and its API depend on PR #12's migration and contract review. The proposed directions and placeholder behavior is documented in [API.md](API.md).
 
 ## C2.3 — Web Push (planned contract)
 
