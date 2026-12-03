@@ -6,7 +6,14 @@ export async function pushHandlers() {
   return createPushHandlers({
     origin: getAppOrigin(),
     async user() { const { data, error } = await client.auth.getUser(); return error || !data.user ? null : data.user.id; },
-    async save(userId, subscription) { const { error } = await client.from('push_subscriptions').upsert({ user_id: userId, endpoint: subscription.endpoint, p256dh: subscription.keys.p256dh, auth: subscription.keys.auth }, { onConflict: 'endpoint' }); if (error) throw new Error('Save failed'); },
+    async save(_userId, subscription) {
+      const { error } = await client.rpc('upsert_push_subscription', {
+        p_endpoint: subscription.endpoint,
+        p_p256dh: subscription.keys.p256dh,
+        p_auth: subscription.keys.auth,
+      });
+      if (error) throw new Error('Save failed');
+    },
     async remove(userId, endpoint) { const { error } = await client.from('push_subscriptions').delete().eq('user_id', userId).eq('endpoint', endpoint); if (error) throw new Error('Delete failed'); },
   });
 }
