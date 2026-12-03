@@ -2,7 +2,7 @@ begin;
 select plan(5);
 insert into auth.users (id, aud, role) values ('30000000-0000-0000-0000-000000000001', 'authenticated', 'authenticated');
 select is((select count(*)::integer from public.profiles where user_id = '30000000-0000-0000-0000-000000000001'), 1, 'signup creates profile');
-insert into public.user_settings (user_id) values ('30000000-0000-0000-0000-000000000001');
+insert into public.user_settings (user_id, location_consent_granted) values ('30000000-0000-0000-0000-000000000001', true);
 insert into public.anchors (user_id, name, lat, lng) values ('30000000-0000-0000-0000-000000000001', 'fixture', 0, 0);
 insert into public.eat_history (user_id, dish_id, eaten_at) values ('30000000-0000-0000-0000-000000000001', 'phobo', now());
 insert into public.suggestions (user_id, dish_id, meal) values ('30000000-0000-0000-0000-000000000001', 'phobo', 'trua');

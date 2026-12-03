@@ -3,6 +3,7 @@ select plan(5);
 insert into auth.users (id, aud, role) values
   ('10000000-0000-0000-0000-000000000001', 'authenticated', 'authenticated'),
   ('10000000-0000-0000-0000-000000000002', 'authenticated', 'authenticated');
+insert into public.user_settings (user_id, location_consent_granted) values ('10000000-0000-0000-0000-000000000001', true), ('10000000-0000-0000-0000-000000000002', true);
 insert into public.anchors (id, user_id, name, lat, lng) values
   ('20000000-0000-0000-0000-000000000001', '10000000-0000-0000-0000-000000000001', 'A', 0, 0),
   ('20000000-0000-0000-0000-000000000002', '10000000-0000-0000-0000-000000000002', 'B', 0, 0);

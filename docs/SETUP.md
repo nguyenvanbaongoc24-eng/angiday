@@ -25,7 +25,7 @@ Local browser E2E: start an isolated, unlinked Supabase stack with Auth and Mail
 
 ## C2.2 — Settings
 
-Uses the C2.1 Supabase project, authenticated session, `NEXT_PUBLIC_SUPABASE_URL`, and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`; no additional account or secret is currently required. Meal-anchor mapping and its API depend on PR #12's migration and contract review. The proposed directions and placeholder behavior is documented in [API.md](API.md).
+Uses the C2.1 Supabase project, authenticated session, `NEXT_PUBLIC_SUPABASE_URL`, and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`; no additional account or secret is required. Apply the C2.2 migration through the approved deployment process; it is not applied to cloud by this PR. The API and consent ordering are documented in [API.md](API.md). The Lane A settings UI must support configurable meal anchors and save consent before coordinates (cross-lane issue #31). Final consent wording remains `TODO(legal)`.
 
 ## C2.3 — Web Push (planned contract)
 

@@ -28,9 +28,9 @@ const freePort = () => new Promise((resolve, reject) => {
   const email = `test-${unique}@example.invalid`, password = `T-${unique}z9`;
   const user = check(await admin.auth.admin.createUser({ email, password, email_confirm: true })).user;
   userId = user.id;
+  check(await admin.from('user_settings').insert({ user_id: userId, min_rating: 4.8, location_consent_granted: true }));
   const anchor = check(await admin.from('anchors').insert({ user_id: userId, name: 'test', lat: 0, lng: 0 }).select('id').single());
   check(await admin.from('meal_anchors').insert({ user_id: userId, meal: 'trua', anchor_id: anchor.id }));
-  check(await admin.from('user_settings').insert({ user_id: userId, min_rating: 4.8 }));
   dishIds = [`testa${unique}`, `testb${unique}`];
   check(await admin.from('dishes').insert(dishIds.map(id => ({ id, name: 'fixture', meals: ['trua'], temp: 'tt', is_veg: false, avoid_tags: [], illustration: {} }))));
   const spots = check(await admin.from('restaurants').insert([{ name: 'fixture1', area: 'test', rating: 4.9, review_count: 100, lat: 0.001, lng: 0.001, is_placeholder: false, verified_at: new Date().toISOString() }, { name: 'fixture2', area: 'test', rating: 4.9, review_count: 100, lat: 0.002, lng: 0.002, is_placeholder: false, verified_at: new Date().toISOString() }]).select('id'));
@@ -66,9 +66,22 @@ const freePort = () => new Promise((resolve, reject) => {
   res = await get(); if (res.status !== 200) throw new Error('placeholder status');
   const placeholder = (await res.json()).suggestion;
   if (!placeholder?.restaurant?.is_placeholder || placeholder.restaurant.distanceM !== null || placeholder.directions !== null || !placeholder.restaurant.name.startsWith('Quán minh họa:')) throw new Error('placeholder contract');
+  stage = 'settings';
+  if ((await fetch(`${base}/api/settings`)).status !== 401) throw new Error('settings authentication');
+  const settings = { avoid: ['noitang'], mealTimes: { sang: '07:30', trua: '12:00', toi: '19:00' }, leadMinutes: 30, repeatWindowDays: 7, minRating: 4.8, locationConsentGranted: true, locationConsentUpdatedAt: null, onboardingCompleted: true, themePrefs: { themeId: 'aurora', layout: 'big', blurPx: 18, radiusPx: 22 } };
+  const put = (resource, data) => fetch(`${base}/api/${resource}`, { method: 'PUT', headers: { cookie, 'content-type': 'application/json' }, body: JSON.stringify(data) });
+  if ((await put('settings', { settings })).status !== 200) throw new Error('settings save');
+  if ((await put('anchors', { anchors: [{ key: 'home', label: 'fixture-home', address: '', lat: 10.12349, lng: 106.54351 }] })).status !== 200) throw new Error('anchors save');
+  res = await fetch(`${base}/api/anchors`, { headers: { cookie } }); const loaded = await res.json();
+  if (res.status !== 200 || loaded.anchors[0]?.lat !== 10.123 || loaded.anchors[0]?.lng !== 106.544) throw new Error('rounding');
+  if ((await put('meal-anchors', { mappings: { sang: 'home', trua: 'home', toi: 'home' } })).status !== 200) throw new Error('meal mapping');
+  if ((await put('settings', { settings: { ...settings, locationConsentGranted: false } })).status !== 200) throw new Error('consent revoke');
+  res = await fetch(`${base}/api/anchors`, { headers: { cookie } }); const revoked = await res.json();
+  if (revoked.anchors[0]?.lat !== null || revoked.anchors[0]?.lng !== null) throw new Error('coordinates not removed');
+  if ((await put('anchors', { anchors: [{ key: 'home', label: 'fixture-home', address: '', lat: 10, lng: 106 }] })).status !== 409) throw new Error('consent bypass');
   const maxMs = Math.round(Math.max(...samples));
   if (samples.some(n => n >= 500)) throw new Error('warm-cache latency exceeded 500ms');
-  console.log(JSON.stringify({ outcome: 'PASS', samples: samples.length, maxMs, history: 'PASS', persistence: 'PASS', placeholder: 'PASS' }));
+  console.log(JSON.stringify({ outcome: 'PASS', samples: samples.length, maxMs, history: 'PASS', persistence: 'PASS', placeholder: 'PASS', settings: 'PASS' }));
 })().catch(() => { console.error(`FAIL at ${stage}`); process.exitCode = 1; }).finally(async () => {
   if (child) child.kill();
   try {
