@@ -52,10 +52,10 @@ export default function PrivacyPage() {
                 Angiday chỉ lưu dữ liệu tối thiểu để gợi ý món ăn đúng giờ: email đăng nhập, cài đặt giờ ăn/món kiêng, điểm neo vị trí (tọa độ làm tròn 3 chữ số thập phân) và lịch sử món đã chọn.
               </p>
               <p>
-                Angiday không theo dõi vị trí GPS thời gian thực của bạn.
+                Angiday không theo dõi vị trí GPS thời gian thực của bạn. Khi bạn nhập địa chỉ điểm neo (Nhà/Công ty) và bấm tra cứu, chuỗi địa chỉ bạn gõ sẽ được gửi tới dịch vụ tra cứu địa chỉ bên thứ ba <strong>OpenStreetMap Nominatim</strong> để lấy tọa độ gần đúng; Angiday chỉ lưu tọa độ đã làm tròn 3 chữ số thập phân.
               </p>
               <p className="text-xs text-warn">
-                [TODO(legal)] Bổ sung danh mục chi tiết dữ liệu cá nhân và thời hạn lưu trữ chính thức.
+                [TODO(legal)] Bổ sung danh mục chi tiết dữ liệu cá nhân, bên thứ ba xử lý (bao gồm OpenStreetMap Nominatim) và thời hạn lưu trữ chính thức.
               </p>
             </CardContent>
           </Card>

@@ -10,6 +10,7 @@ const VIEWPORTS = [
 
 const ROUTES = [
   '/',
+  '/login',
   '/onboarding',
   '/settings',
   '/install',
