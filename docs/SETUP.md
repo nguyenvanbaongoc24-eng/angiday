@@ -35,9 +35,9 @@ No paid push provider is planned. Run `node apps/web/scripts/generate-vapid.mjs`
 
 `POST /api/push/subscribe` requires an authenticated session and JSON `{endpoint, keys: {p256dh, auth}}`; `DELETE` requires JSON `{endpoint}` and deletes only that session's subscription. Both reject mismatched origins. Endpoints are restricted to HTTPS FCM, Mozilla push and Apple push hosts to avoid sending server requests to arbitrary hosts. Subscription endpoints and auth secrets are sensitive and must not be logged. The delivery helper prunes 404/410 responses; other failures are reported without logging subscription material. The service-worker payload contract is `{title, body, icon, data: {suggestionId}}` with click target `/s/{id}`. C2.4 will supply the sending trigger.
 
-## C2.4 — Scheduler (planned contract)
+## C2.4 — Supabase Edge scheduler (planned)
 
-Account: a Cloudflare account with Workers available. The worker will need the Supabase URL and a **server-only** service-role key, the VAPID pair and subject, and a scheduled trigger. Reserve `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, and `VAPID_SUBJECT` as worker bindings; the private key and service role key must be Cloudflare secrets. `CLOUDFLARE_ACCOUNT_ID` and a restricted `CLOUDFLARE_API_TOKEN` are only needed if deployment is automated through CI. Confirm exact names and permissions when C2.4 is implemented. C2.4 must add `notify_at` and a uniqueness constraint on `(user_id, meal, local date)` to `suggestions`. A staging environment and at least 20 observed sends are required for its AC. Open-Meteo free access is non-commercial; review the source before commercial operation.
+The owner selected a Supabase Free Edge Function with pg_cron and pg_net, replacing the prior Cloudflare Worker plan. PR #34 contains the implementation, verified provider budget and detailed setup instructions. Staging still requires a linked Supabase project, Vault cron secret, Edge VAPID secrets, and physical device subscriptions. Do not deploy from this PR or commit secrets.
 
 ## C3.1–C3.3
 
