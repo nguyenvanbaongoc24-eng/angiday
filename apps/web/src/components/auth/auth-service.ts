@@ -1,94 +1,162 @@
 import {
   isValidEmail,
   type AuthActionResult,
-  type AuthProvider,
   type AuthService,
   type AuthSession,
 } from './auth-contract';
 
 export const AUTH_STORAGE_KEY = 'angiday.auth_session.v1';
 
-function buildSession(email: string, provider: AuthProvider): AuthSession {
-  const normalized = email.trim().toLowerCase();
-  return {
-    user: {
-      id: `demo-${provider}`,
-      email: normalized,
-      provider,
-    },
-    signedInAt: new Date().toISOString(),
-  };
+async function readJsonBody(
+  res: Response,
+): Promise<Record<string, unknown> | null> {
+  try {
+    const parsed: unknown = await res.json();
+    if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+      return parsed as Record<string, unknown>;
+    }
+    return null;
+  } catch {
+    return null;
+  }
 }
 
-function writeSession(session: AuthSession | null): void {
+function clearStoredSession(): void {
   if (typeof window === 'undefined') return;
   try {
-    if (session === null) {
-      window.localStorage.removeItem(AUTH_STORAGE_KEY);
-    } else {
-      window.localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(session));
-    }
+    window.localStorage.removeItem(AUTH_STORAGE_KEY);
     window.dispatchEvent(new Event('angiday-auth-change'));
   } catch {
-    // Ignore storage quota or private-mode errors.
+    // Ignore storage errors.
   }
 }
 
 /**
- * Local stub implementation of `AuthService`.
+ * Creates an `AuthService` wired to the live C2.1 API routes.
  * Never logs emails or tokens.
- *
- * TODO(C2.1): Replace with Supabase Auth client once C2.1 merges into `main`.
  */
-export const localAuthService: AuthService = {
-  getSession(): AuthSession | null {
-    if (typeof window === 'undefined') return null;
-    try {
-      const raw = window.localStorage.getItem(AUTH_STORAGE_KEY);
-      if (!raw) return null;
-      const parsed = JSON.parse(raw) as Partial<AuthSession>;
-      if (!parsed.user?.email || !parsed.user.provider) return null;
-      return parsed as AuthSession;
-    } catch {
-      return null;
-    }
-  },
+export function createAuthService(
+  fetchImpl: typeof fetch = fetch,
+): AuthService {
+  return {
+    getSession(): AuthSession | null {
+      if (typeof window === 'undefined') return null;
+      try {
+        const raw = window.localStorage.getItem(AUTH_STORAGE_KEY);
+        if (!raw) return null;
+        const parsed = JSON.parse(raw) as Partial<AuthSession>;
+        if (!parsed.user?.email || !parsed.user.provider) return null;
+        return parsed as AuthSession;
+      } catch {
+        return null;
+      }
+    },
 
-  async requestMagicLink(email: string): Promise<AuthActionResult> {
-    const trimmed = email.trim();
-    if (!isValidEmail(trimmed)) {
-      return {
-        ok: false,
-        errorMessage: 'Email chưa hợp lệ. Hãy kiểm tra lại định dạng (ví dụ: ten@email.com).',
-      };
-    }
+    async requestMagicLink(email: string): Promise<AuthActionResult> {
+      const trimmed = email.trim();
+      if (!isValidEmail(trimmed)) {
+        return {
+          ok: false,
+          errorMessage:
+            'Email chưa hợp lệ. Hãy kiểm tra lại định dạng (ví dụ: ten@email.com).',
+        };
+      }
 
-    return {
-      ok: true,
-      pendingMagicLinkEmail: trimmed.toLowerCase(),
-    };
-  },
+      try {
+        const res = await fetchImpl('/api/auth/magic-link', {
+          method: 'POST',
+          credentials: 'same-origin',
+          headers: {
+            'Content-Type': 'application/json',
+            Accept: 'application/json',
+          },
+          body: JSON.stringify({ email: trimmed.toLowerCase() }),
+        });
 
-  async completeMagicLinkDemo(email: string): Promise<AuthActionResult> {
-    const trimmed = email.trim();
-    if (!isValidEmail(trimmed)) {
-      return {
-        ok: false,
-        errorMessage: 'Email chưa hợp lệ.',
-      };
-    }
-    const session = buildSession(trimmed, 'magic-link');
-    writeSession(session);
-    return { ok: true, session };
-  },
+        const data = await readJsonBody(res);
+        if (res.ok) {
+          return {
+            ok: true,
+            pendingMagicLinkEmail: trimmed.toLowerCase(),
+          };
+        }
 
-  async signInWithGoogle(): Promise<AuthActionResult> {
-    const session = buildSession('nguoidung.google@angiday.local', 'google');
-    writeSession(session);
-    return { ok: true, session };
-  },
+        const serverError =
+          typeof data?.error === 'string'
+            ? data.error
+            : 'Không thể gửi liên kết đăng nhập. Hãy thử lại.';
+        return { ok: false, errorMessage: serverError };
+      } catch {
+        return {
+          ok: false,
+          errorMessage: 'Không thể kết nối máy chủ. Kiểm tra mạng và thử lại.',
+        };
+      }
+    },
 
-  async signOut(): Promise<void> {
-    writeSession(null);
-  },
-};
+    async signInWithGoogle(): Promise<AuthActionResult> {
+      try {
+        const res = await fetchImpl('/api/auth/google', {
+          method: 'POST',
+          credentials: 'same-origin',
+          headers: {
+            'Content-Type': 'application/json',
+            Accept: 'application/json',
+          },
+          body: JSON.stringify({}),
+        });
+
+        const data = await readJsonBody(res);
+        if (res.ok && typeof data?.url === 'string' && data.url.length > 0) {
+          return { ok: true, redirectUrl: data.url };
+        }
+
+        const serverError =
+          typeof data?.error === 'string'
+            ? data.error
+            : 'Không thể đăng nhập Google lúc này. Hãy thử lại.';
+        return { ok: false, errorMessage: serverError };
+      } catch {
+        return {
+          ok: false,
+          errorMessage: 'Không thể kết nối máy chủ. Kiểm tra mạng và thử lại.',
+        };
+      }
+    },
+
+    async signOut(): Promise<{ ok: boolean; errorMessage?: string }> {
+      try {
+        const res = await fetchImpl('/api/auth/signout', {
+          method: 'POST',
+          credentials: 'same-origin',
+          headers: {
+            'Content-Type': 'application/json',
+            Accept: 'application/json',
+          },
+          body: JSON.stringify({}),
+        });
+
+        if (res.ok) {
+          clearStoredSession();
+          return { ok: true };
+        }
+
+        const data = await readJsonBody(res);
+        return {
+          ok: false,
+          errorMessage:
+            typeof data?.error === 'string'
+              ? data.error
+              : 'Không thể đăng xuất. Hãy thử lại.',
+        };
+      } catch {
+        return {
+          ok: false,
+          errorMessage: 'Không thể kết nối máy chủ. Kiểm tra mạng và thử lại.',
+        };
+      }
+    },
+  };
+}
+
+export const localAuthService = createAuthService();

@@ -1,9 +1,8 @@
 /**
- * Typed authentication contract for Lane A UI components.
- *
- * TODO(C2.1): Swap `localAuthService` with the real Supabase Auth client
- * (`signInWithOtp`, `signInWithOAuth({ provider: 'google' })`, `signOut`,
- * and Next.js session middleware) once C2.1 merges into `main`.
+ * Typed authentication contract wired to C2.1 API endpoints:
+ * - POST /api/auth/magic-link
+ * - POST /api/auth/google
+ * - POST /api/auth/signout
  */
 
 export type AuthProvider = 'magic-link' | 'google';
@@ -23,15 +22,15 @@ export interface AuthActionResult {
   ok: boolean;
   session?: AuthSession;
   pendingMagicLinkEmail?: string;
+  redirectUrl?: string;
   errorMessage?: string;
 }
 
 export interface AuthService {
   getSession(): AuthSession | null;
   requestMagicLink(email: string): Promise<AuthActionResult>;
-  completeMagicLinkDemo(email: string): Promise<AuthActionResult>;
   signInWithGoogle(): Promise<AuthActionResult>;
-  signOut(): Promise<void>;
+  signOut(): Promise<{ ok: boolean; errorMessage?: string }>;
 }
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;

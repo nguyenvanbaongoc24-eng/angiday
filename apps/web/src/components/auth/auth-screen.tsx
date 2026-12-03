@@ -11,7 +11,7 @@ import {
   ShieldCheck,
 } from 'lucide-react';
 import Link from 'next/link';
-import { useRouter, useSearchParams } from 'next/navigation';
+import { useSearchParams } from 'next/navigation';
 import * as React from 'react';
 import {
   Button,
@@ -35,10 +35,10 @@ export interface AuthScreenProps {
 }
 
 export function AuthScreen({ service = localAuthService }: AuthScreenProps) {
-  const router = useRouter();
   const searchParams = useSearchParams();
   const nextPath = sanitizeNextPath(searchParams.get('next'));
   const redirectedFromProtected = nextPath !== '/';
+  const hasCallbackError = searchParams.get('error') === 'auth';
 
   const [session, setSession] = React.useState<AuthSession | null>(null);
   const [email, setEmail] = React.useState('');
@@ -70,26 +70,6 @@ export function AuthScreen({ service = localAuthService }: AuthScreenProps) {
     toast.show('Đã gửi liên kết đăng nhập tới hộp thư của bạn.', 'success');
   };
 
-  const handleCompleteMagicLink = async () => {
-    if (!pendingEmail || submitting) return;
-    setSubmitting(true);
-    setError(null);
-
-    const res = await service.completeMagicLinkDemo(pendingEmail);
-    setSubmitting(false);
-
-    if (res.ok && res.session) {
-      setSession(res.session);
-      setPendingEmail(null);
-      toast.show('Đăng nhập thành công.', 'success');
-      if (redirectedFromProtected) {
-        router.push(nextPath);
-      }
-    } else {
-      setError(res.errorMessage ?? 'Xác thực liên kết thất bại.');
-    }
-  };
-
   const handleGoogleSignIn = async () => {
     if (submitting) return;
     setSubmitting(true);
@@ -98,23 +78,23 @@ export function AuthScreen({ service = localAuthService }: AuthScreenProps) {
     const res = await service.signInWithGoogle();
     setSubmitting(false);
 
-    if (res.ok && res.session) {
-      setSession(res.session);
-      setPendingEmail(null);
-      toast.show('Đã đăng nhập bằng Google.', 'success');
-      if (redirectedFromProtected) {
-        router.push(nextPath);
-      }
-    } else {
-      setError(res.errorMessage ?? 'Đăng nhập Google thất bại.');
+    if (res.ok && res.redirectUrl) {
+      window.location.assign(res.redirectUrl);
+      return;
     }
+
+    setError(res.errorMessage ?? 'Đăng nhập Google thất bại.');
   };
 
   const handleSignOut = async () => {
-    await service.signOut();
-    setSession(null);
-    setPendingEmail(null);
-    toast.show('Đã đăng xuất khỏi Angiday.', 'info');
+    const res = await service.signOut();
+    if (res.ok) {
+      setSession(null);
+      setPendingEmail(null);
+      toast.show('Đã đăng xuất khỏi Angiday.', 'info');
+    } else {
+      setError(res.errorMessage ?? 'Không thể đăng xuất.');
+    }
   };
 
   return (
@@ -148,6 +128,15 @@ export function AuthScreen({ service = localAuthService }: AuthScreenProps) {
               : 'Chỉ cần email (magic link) hoặc tài khoản Google — không cần nhớ mật khẩu.'}
           </p>
         </section>
+
+        {hasCallbackError && !session ? (
+          <div
+            role="alert"
+            className="rounded-xl border border-bad/40 bg-bad/10 px-4 py-3 text-xs text-fg"
+          >
+            Liên kết đăng nhập đã hết hạn hoặc không hợp lệ. Vui lòng yêu cầu liên kết mới.
+          </div>
+        ) : null}
 
         {redirectedFromProtected && !session ? (
           <div
@@ -210,7 +199,6 @@ export function AuthScreen({ service = localAuthService }: AuthScreenProps) {
                   </CardTitle>
                 </CardHeader>
                 <CardContent className="space-y-5">
-                  {/* Google OAuth */}
                   <Button
                     type="button"
                     variant="secondary"
@@ -228,7 +216,6 @@ export function AuthScreen({ service = localAuthService }: AuthScreenProps) {
                     <span className="h-px flex-1 bg-line" aria-hidden="true" />
                   </div>
 
-                  {/* Magic Link form */}
                   {pendingEmail ? (
                     <div
                       data-testid="magic-link-sent"
@@ -238,26 +225,16 @@ export function AuthScreen({ service = localAuthService }: AuthScreenProps) {
                         Đã gửi liên kết đăng nhập tới {pendingEmail}
                       </p>
                       <p className="text-xs leading-relaxed text-muted">
-                        Mở email và nhấn vào liên kết để hoàn tất đăng nhập. Trong chế độ xem trước chưa nối Supabase Auth (C2.1), bạn có thể xác nhận nhanh bên dưới.
+                        Hãy mở hộp thư (kể cả mục Spam/Quảng cáo) và nhấn vào liên kết để hoàn tất đăng nhập.
                       </p>
-                      <div className="flex flex-wrap gap-2">
-                        <Button
-                          type="button"
-                          variant="primary"
-                          size="sm"
-                          onClick={() => void handleCompleteMagicLink()}
-                        >
-                          Xác nhận đăng nhập (chế độ thử nghiệm)
-                        </Button>
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => setPendingEmail(null)}
-                        >
-                          Đổi email khác
-                        </Button>
-                      </div>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => setPendingEmail(null)}
+                      >
+                        Dùng email khác
+                      </Button>
                     </div>
                   ) : (
                     <form
