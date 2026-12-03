@@ -7,9 +7,10 @@ interface AuthAdapter {
 }
 interface Dependencies { client(): Promise<AuthAdapter>; deleteUser(id: string): Promise<void>; appOrigin: string }
 function json(value: unknown, status = 200): Response { return Response.json(value, { status, headers: { 'Cache-Control': 'no-store' } }); }
-function mutationCheck(request: Request, origin: string): Response | null {
+function mutationCheck(request: Request, origin: string, allowBodylessDelete = false): Response | null {
   const source = request.headers.get('origin');
   if (source && source !== origin) return json({ error: 'Nguồn yêu cầu không hợp lệ.' }, 403);
+  if (allowBodylessDelete && request.method === 'DELETE' && !request.headers.has('content-type')) return null;
   if (request.headers.get('content-type')?.split(';', 1)[0].trim().toLowerCase() !== 'application/json') return json({ error: 'Yêu cầu phải dùng JSON.' }, 415);
   return null;
 }
@@ -17,8 +18,8 @@ async function body(request: Request): Promise<Record<string, unknown> | null> {
   try { const data: unknown = await request.json(); return data && typeof data === 'object' && !Array.isArray(data) ? data as Record<string, unknown> : null; } catch { return null; }
 }
 export function safeNext(value: string | null): string {
-  if (!value || !value.startsWith('/') || value.startsWith('//') || value.includes('\\') || [...value].some(c => c.charCodeAt(0) < 32 || c.charCodeAt(0) === 127)) return '/app';
-  try { const url = new URL(value, 'https://local.invalid'); return url.origin === 'https://local.invalid' ? url.pathname + url.search + url.hash : '/app'; } catch { return '/app'; }
+  if (!value || !value.startsWith('/') || value.startsWith('//') || value.includes('\\') || [...value].some(c => c.charCodeAt(0) < 32 || c.charCodeAt(0) === 127)) return '/';
+  try { const url = new URL(value, 'https://local.invalid'); return url.origin === 'https://local.invalid' ? url.pathname + url.search + url.hash : '/'; } catch { return '/'; }
 }
 export function isProtectedPath(path: string): boolean { return ['/app', '/settings', '/onboarding', '/s'].some(prefix => path === prefix || path.startsWith(prefix + '/')); }
 export function createAuthHandlers(deps: Dependencies) {
@@ -45,7 +46,7 @@ export function createAuthHandlers(deps: Dependencies) {
       try { await (await deps.client()).signOut(); return json({ ok: true }); } catch { return json({ error: 'Không thể đăng xuất. Hãy thử lại.' }, 503); }
     },
     deleteAccount: async (request: Request): Promise<Response> => {
-      const denied = mutationCheck(request, deps.appOrigin); if (denied) return denied;
+      const denied = mutationCheck(request, deps.appOrigin, true); if (denied) return denied;
       try {
         const auth = await deps.client(), user = await auth.user();
         if (!user) return json({ error: 'Vui lòng đăng nhập.' }, 401);

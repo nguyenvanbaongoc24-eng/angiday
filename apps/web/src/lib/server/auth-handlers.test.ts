@@ -20,7 +20,7 @@ describe('auth API', () => {
     expect((await handlers.google(post('/api/auth/google', {}))).status).toBe(200);
     expect(auth.google).toHaveBeenCalledWith('http://localhost:3000/api/auth/callback');
     const response = await handlers.callback(new Request('http://localhost:3000/api/auth/callback?code=fixture'));
-    expect(response.status).toBe(303); expect(response.headers.get('location')).toBe('http://localhost:3000/app');
+    expect(response.status).toBe(303); expect(response.headers.get('location')).toBe('http://localhost:3000/');
     expect(auth.exchange).toHaveBeenCalledWith('fixture');
   });
   it('signs out only the current session', async () => {
@@ -33,6 +33,8 @@ describe('auth API', () => {
     const request = new Request('http://localhost:3000/api/account', { method: 'DELETE', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ userId: 'forged' }) });
     expect((await handlers.deleteAccount(request)).status).toBe(200);
     expect(remove).toHaveBeenCalledWith('verified-user');
+    const bodyless = new Request('http://localhost:3000/api/account', { method: 'DELETE' });
+    expect((await handlers.deleteAccount(bodyless)).status).toBe(200);
     const unauth = setup(null);
     expect((await unauth.handlers.deleteAccount(new Request('http://localhost:3000/api/account', { method: 'DELETE', headers: { 'content-type': 'application/json' } }))).status).toBe(401);
     expect(unauth.remove).not.toHaveBeenCalled();
@@ -41,7 +43,7 @@ describe('auth API', () => {
     const { handlers, auth } = setup();
     const request = new Request('http://localhost:3000/api/auth/google', { method: 'POST', headers: { origin: 'https://evil.invalid', 'content-type': 'application/json' }, body: '{}' });
     expect((await handlers.google(request)).status).toBe(403); expect(auth.google).not.toHaveBeenCalled();
-    expect(safeNext('//evil.invalid')).toBe('/app'); expect(safeNext('/\\evil.invalid')).toBe('/app'); expect(safeNext('/settings')).toBe('/settings');
+    expect(safeNext('//evil.invalid')).toBe('/'); expect(safeNext('/\\evil.invalid')).toBe('/'); expect(safeNext('/settings')).toBe('/settings');
     expect(isProtectedPath('/app')).toBe(true); expect(isProtectedPath('/settings/profile')).toBe(true); expect(isProtectedPath('/s/fixture')).toBe(true); expect(isProtectedPath('/login')).toBe(false);
   });
 });

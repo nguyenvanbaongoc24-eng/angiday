@@ -45,11 +45,17 @@ async function findLink(email, seen) {
   browser = await chromium.launch({ headless: true });
   const context = await browser.newContext(); const page = await context.newPage(); await page.goto(appUrl);
   async function signIn() {
+    stage = 'magic-link request';
     const status = await page.evaluate(async value => (await fetch('/api/auth/magic-link', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email: value }) })).status, email);
-    assert(status === 200);
+    if (status !== 200) { console.error(`Magic-link status: ${status}; page path: ${new URL(page.url()).pathname}`); throw new Error('unexpected status'); }
+    stage = 'mail delivery';
     const link = await findLink(email, seen);
+    stage = 'magic-link navigation';
     try { await page.goto(link); } catch { throw new Error('auth navigation failed'); }
-    assert(new URL(page.url()).pathname === '/app');
+    stage = 'callback redirect';
+    assert(new URL(page.url()).pathname === '/');
+    stage = 'authenticated protected route';
+    await page.goto(`${appUrl}/app`); assert(new URL(page.url()).pathname === '/app');
   }
   stage = 'signup'; await signIn();
   const users = checked(await admin.auth.admin.listUsers()); const user = users.users.find(item => item.email === email); assert(user); userId = user.id;
@@ -68,11 +74,14 @@ async function findLink(email, seen) {
   const restaurants = checked(await admin.from('restaurants').select('id').limit(1)); assert(restaurants.length === 1);
   checked(await admin.from('feedback').insert({ user_id: userId, restaurant_id: restaurants[0].id, positive: true }));
   stage = 'delete';
-  assert(await page.evaluate(async () => (await fetch('/api/account', { method: 'DELETE', headers: { 'content-type': 'application/json' }, body: '{}' })).status) === 200);
+  const deleteStatus = await page.evaluate(async () => (await fetch('/api/account', { method: 'DELETE', credentials: 'same-origin', headers: { Accept: 'application/json' } })).status);
+  if (deleteStatus !== 200) { console.error(`Delete status: ${deleteStatus}`); throw new Error('unexpected status'); }
+  stage = 'verify removed rows';
   for (const table of ['profiles', 'user_settings', 'anchors', 'eat_history', 'suggestions', 'push_subscriptions', 'feedback']) {
     const rows = checked(await admin.from(table).select('user_id').eq('user_id', userId)); assert(rows.length === 0);
   }
   const deleted = await admin.auth.admin.getUserById(userId); assert(!deleted.data.user);
+  stage = 'verify redirect after deletion';
   await page.goto(`${appUrl}/app`); assert(new URL(page.url()).pathname === '/login');
   userId = undefined;
   console.log('PASS signup, signout, sign-in, protected redirect and account deletion (local Supabase + Chromium)');

@@ -7,3 +7,5 @@ dist/
 .DS_Store
 *.tsbuildinfo
 coverage/
+e2e/screenshots/
+test-results/

@@ -1,0 +1,468 @@
+'use client';
+
+import {
+  ArrowLeft,
+  ArrowRight,
+  Check,
+  Clock3,
+  MapPin,
+  Repeat,
+  ShieldAlert,
+  UtensilsCrossed,
+} from 'lucide-react';
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import * as React from 'react';
+import type { AvoidTag } from '../home/engine-contract';
+import { AVOID_KEYS, AVOID_LABELS } from '../home/mock-dishes';
+import {
+  Button,
+  Card,
+  CardContent,
+  CardFooter,
+  CardHeader,
+  CardTitle,
+  Chip,
+  SegmentedControl,
+  Slider,
+  ThemeToggle,
+  TimeInput,
+  Toast,
+  useToast,
+  type SegmentedOption,
+} from '../ui';
+import { AnchorPicker } from './anchor-picker';
+import {
+  DEFAULT_SETTINGS_BUNDLE,
+  LOCATION_CONSENT_PLACEHOLDER,
+  type AnchorRecord,
+  type LeadMinutes,
+  type SettingsBundle,
+  type SettingsRepository,
+} from './settings-contract';
+import { localSettingsRepository } from './settings-repository';
+
+const LEAD_OPTIONS: SegmentedOption<'15' | '30' | '45'>[] = [
+  { value: '15', label: '15 phút' },
+  { value: '30', label: '30 phút' },
+  { value: '45', label: '45 phút' },
+];
+
+const WINDOW_OPTIONS: SegmentedOption<'7' | '30'>[] = [
+  { value: '7', label: 'Theo tuần (7 ngày)' },
+  { value: '30', label: 'Theo tháng (30 ngày)' },
+];
+
+const STEP_META = [
+  { id: 1, title: 'Món cần kiêng', icon: UtensilsCrossed },
+  { id: 2, title: 'Giờ ăn & nhắc trước', icon: Clock3 },
+  { id: 3, title: 'Điểm neo & vị trí', icon: MapPin },
+  { id: 4, title: 'Chu kỳ tránh lặp', icon: Repeat },
+] as const;
+
+export interface OnboardingWizardProps {
+  repository?: SettingsRepository;
+}
+
+export function OnboardingWizard({
+  repository = localSettingsRepository,
+}: OnboardingWizardProps) {
+  const router = useRouter();
+  const [step, setStep] = React.useState<number>(1);
+  const [bundle, setBundle] = React.useState<SettingsBundle>(
+    DEFAULT_SETTINGS_BUNDLE,
+  );
+  const toast = useToast();
+
+  React.useEffect(() => {
+    setBundle(repository.load());
+  }, [repository]);
+
+  const { settings, anchors } = bundle;
+  const homeAnchor =
+    anchors.find((a) => a.key === 'home') ?? DEFAULT_SETTINGS_BUNDLE.anchors[0]!;
+  const workAnchor =
+    anchors.find((a) => a.key === 'work') ?? DEFAULT_SETTINGS_BUNDLE.anchors[1]!;
+
+  const updateAnchor = (next: AnchorRecord) => {
+    setBundle((prev) => ({
+      ...prev,
+      anchors: prev.anchors.map((a) => (a.key === next.key ? next : a)),
+    }));
+  };
+
+  const toggleAvoid = (tag: AvoidTag) => {
+    setBundle((prev) => {
+      const exists = prev.settings.avoid.includes(tag);
+      return {
+        ...prev,
+        settings: {
+          ...prev.settings,
+          avoid: exists
+            ? prev.settings.avoid.filter((t) => t !== tag)
+            : [...prev.settings.avoid, tag],
+        },
+      };
+    });
+  };
+
+  const handleToggleConsent = (checked: boolean) => {
+    setBundle((prev) => ({
+      settings: {
+        ...prev.settings,
+        locationConsentGranted: checked,
+        locationConsentUpdatedAt: new Date().toISOString(),
+      },
+      anchors: checked
+        ? prev.anchors
+        : prev.anchors.map((a) => ({ ...a, lat: null, lng: null })),
+    }));
+  };
+
+  const handleComplete = () => {
+    const saved = repository.save({
+      ...bundle,
+      settings: {
+        ...bundle.settings,
+        onboardingCompleted: true,
+      },
+    });
+    setBundle(saved);
+    toast.show('Đã lưu thiết lập ban đầu. Đang chuyển về trang chủ…', 'success');
+    router.push('/');
+  };
+
+  const CurrentIcon = STEP_META[step - 1]?.icon ?? UtensilsCrossed;
+
+  return (
+    <div className="min-h-screen px-4 py-6 sm:px-6 lg:px-8">
+      <div className="mx-auto flex w-full max-w-2xl flex-col gap-6">
+        <header className="flex flex-wrap items-center justify-between gap-3">
+          <Link
+            href="/"
+            className="inline-flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-sm font-medium text-muted transition-colors hover:text-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+          >
+            <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+            Trang chủ
+          </Link>
+          <ThemeToggle />
+        </header>
+
+        <section aria-labelledby="onboarding-title" className="space-y-3">
+          <p className="text-xs font-semibold tracking-[0.14em] text-accent uppercase">
+            Thiết lập nhanh · Bước {step}/4
+          </p>
+          <h1
+            id="onboarding-title"
+            className="font-display text-2xl font-bold tracking-tight text-fg sm:text-3xl"
+          >
+            Cá nhân hóa gợi ý bữa ăn
+          </h1>
+          <ol
+            aria-label="Tiến độ thiết lập"
+            className="grid grid-cols-4 gap-2"
+          >
+            {STEP_META.map((item) => {
+              const active = item.id === step;
+              const done = item.id < step;
+              return (
+                <li
+                  key={item.id}
+                  aria-current={active ? 'step' : undefined}
+                  className="space-y-1.5"
+                >
+                  <div
+                    className={`h-1.5 rounded-full transition-colors ${
+                      done || active ? 'bg-accent' : 'bg-line'
+                    }`}
+                  />
+                  <span
+                    className={`block truncate text-[11px] font-medium ${
+                      active ? 'text-fg' : 'text-muted'
+                    }`}
+                  >
+                    {item.id}. {item.title}
+                  </span>
+                </li>
+              );
+            })}
+          </ol>
+        </section>
+
+        <main>
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2 text-lg">
+                <CurrentIcon
+                  className="h-5 w-5 text-accent"
+                  aria-hidden="true"
+                />
+                {STEP_META[step - 1]?.title}
+              </CardTitle>
+            </CardHeader>
+
+            <CardContent className="space-y-5">
+              {step === 1 ? (
+                <div className="space-y-3">
+                  <p className="text-sm text-muted">
+                    Chọn các nhóm món bạn không ăn. Angiday sẽ loại cứng khỏi mọi gợi ý và bạn luôn có thể đổi lại sau.
+                  </p>
+                  <div
+                    className="flex flex-wrap gap-2"
+                    role="group"
+                    aria-label="Danh sách món cần kiêng"
+                  >
+                    {AVOID_KEYS.map((tag) => (
+                      <Chip
+                        key={tag}
+                        selected={settings.avoid.includes(tag)}
+                        onToggle={() => toggleAvoid(tag)}
+                      >
+                        {AVOID_LABELS[tag]}
+                      </Chip>
+                    ))}
+                  </div>
+                </div>
+              ) : null}
+
+              {step === 2 ? (
+                <div className="space-y-5">
+                  <p className="text-sm text-muted">
+                    Đặt khung giờ ăn thường ngày (múi giờ Việt Nam) và thời điểm muốn nhận thông báo trước bữa.
+                  </p>
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                    <TimeInput
+                      label="Bữa sáng"
+                      value={settings.mealTimes.sang}
+                      onChange={(value) =>
+                        setBundle((prev) => ({
+                          ...prev,
+                          settings: {
+                            ...prev.settings,
+                            mealTimes: {
+                              ...prev.settings.mealTimes,
+                              sang: value,
+                            },
+                          },
+                        }))
+                      }
+                    />
+                    <TimeInput
+                      label="Bữa trưa"
+                      value={settings.mealTimes.trua}
+                      onChange={(value) =>
+                        setBundle((prev) => ({
+                          ...prev,
+                          settings: {
+                            ...prev.settings,
+                            mealTimes: {
+                              ...prev.settings.mealTimes,
+                              trua: value,
+                            },
+                          },
+                        }))
+                      }
+                    />
+                    <TimeInput
+                      label="Bữa tối"
+                      value={settings.mealTimes.toi}
+                      onChange={(value) =>
+                        setBundle((prev) => ({
+                          ...prev,
+                          settings: {
+                            ...prev.settings,
+                            mealTimes: {
+                              ...prev.settings.mealTimes,
+                              toi: value,
+                            },
+                          },
+                        }))
+                      }
+                    />
+                  </div>
+                  <div className="space-y-1.5">
+                    <span className="text-[11px] font-semibold tracking-[0.12em] text-muted uppercase">
+                      Nhắc trước giờ ăn
+                    </span>
+                    <SegmentedControl
+                      ariaLabel="Chọn thời gian nhắc trước giờ ăn"
+                      options={LEAD_OPTIONS}
+                      value={String(settings.leadMinutes) as '15' | '30' | '45'}
+                      onChange={(v) =>
+                        setBundle((prev) => ({
+                          ...prev,
+                          settings: {
+                            ...prev.settings,
+                            leadMinutes: Number(v) as LeadMinutes,
+                          },
+                        }))
+                      }
+                    />
+                  </div>
+                </div>
+              ) : null}
+
+              {step === 3 ? (
+                <div className="space-y-4">
+                  <p className="text-sm text-muted">
+                    Ứng dụng web không đọc GPS khi chạy nền. Hãy đặt điểm neo cho Nhà và Công ty để tính khoảng cách quán gần nhất.
+                  </p>
+
+                  {/* Nghị định 13/2023/NĐ-CP location consent */}
+                  <div className="rounded-2xl border border-warn/40 bg-warn/10 p-4">
+                    <label className="flex cursor-pointer items-start gap-3">
+                      <input
+                        type="checkbox"
+                        checked={settings.locationConsentGranted}
+                        onChange={(e) => handleToggleConsent(e.target.checked)}
+                        className="mt-1 h-4 w-4 shrink-0 accent-accent"
+                      />
+                      <span className="space-y-1 text-xs leading-relaxed text-fg">
+                        <span className="flex items-center gap-1.5 font-semibold">
+                          <ShieldAlert
+                            className="h-3.5 w-3.5 text-warn"
+                            aria-hidden="true"
+                          />
+                          Đồng ý xử lý dữ liệu vị trí điểm neo
+                        </span>
+                        <span className="block text-muted">
+                          {LOCATION_CONSENT_PLACEHOLDER}
+                        </span>
+                      </span>
+                    </label>
+                  </div>
+
+                  <AnchorPicker
+                    anchor={homeAnchor}
+                    title="Nhà (bữa sáng & tối)"
+                    subtitle="Dùng để tìm quán gần nhà khi bạn bắt đầu và kết thúc ngày."
+                    consentGranted={settings.locationConsentGranted}
+                    onChange={updateAnchor}
+                  />
+
+                  <AnchorPicker
+                    anchor={workAnchor}
+                    title="Công ty (bữa trưa)"
+                    subtitle="Dùng để tìm quán ăn trưa nhanh gần nơi làm việc."
+                    consentGranted={settings.locationConsentGranted}
+                    onChange={updateAnchor}
+                  />
+
+                  <p className="text-[11px] text-muted">
+                    Dữ liệu tra cứu địa chỉ từ Nominatim · © OpenStreetMap contributors. Tọa độ chỉ lưu ở mức làm tròn 3 chữ số thập phân.
+                  </p>
+                </div>
+              ) : null}
+
+              {step === 4 ? (
+                <div className="space-y-5">
+                  <p className="text-sm text-muted">
+                    Chọn chu kỳ không lặp lại món đã ăn và ngưỡng chất lượng quán tối thiểu.
+                  </p>
+
+                  <div className="space-y-2">
+                    <span className="text-[11px] font-semibold tracking-[0.12em] text-muted uppercase">
+                      Chu kỳ tránh lặp
+                    </span>
+                    <SegmentedControl
+                      ariaLabel="Chọn chu kỳ tránh lặp món"
+                      options={WINDOW_OPTIONS}
+                      value={String(settings.repeatWindowDays) as '7' | '30'}
+                      onChange={(v) =>
+                        setBundle((prev) => ({
+                          ...prev,
+                          settings: {
+                            ...prev.settings,
+                            repeatWindowDays: v === '30' ? 30 : 7,
+                          },
+                        }))
+                      }
+                    />
+                  </div>
+
+                  <Slider
+                    label="Chỉ gợi ý quán từ"
+                    valueDisplay={`${settings.minRating.toFixed(1)} ★`}
+                    value={settings.minRating}
+                    min={3.5}
+                    max={4.8}
+                    step={0.1}
+                    onValueChange={(minRating) =>
+                      setBundle((prev) => ({
+                        ...prev,
+                        settings: { ...prev.settings, minRating },
+                      }))
+                    }
+                  />
+
+                  <div className="rounded-xl border border-line bg-surface-2/60 p-3.5 text-xs text-muted">
+                    <p className="font-semibold text-fg">Tóm tắt thiết lập</p>
+                    <ul className="mt-1.5 space-y-1">
+                      <li>
+                        Món kiêng:{' '}
+                        {settings.avoid.length > 0
+                          ? settings.avoid.map((t) => AVOID_LABELS[t]).join(', ')
+                          : 'Không có'}
+                      </li>
+                      <li>
+                        Giờ ăn: Sáng {settings.mealTimes.sang} · Trưa{' '}
+                        {settings.mealTimes.trua} · Tối {settings.mealTimes.toi}{' '}
+                        (nhắc trước {settings.leadMinutes} phút)
+                      </li>
+                      <li>
+                        Điểm neo: {homeAnchor.label} &amp; {workAnchor.label} (
+                        {settings.locationConsentGranted
+                          ? 'đã đồng ý lưu tọa độ làm tròn'
+                          : 'chưa bật tọa độ'}
+                        )
+                      </li>
+                    </ul>
+                  </div>
+                </div>
+              ) : null}
+            </CardContent>
+
+            <CardFooter className="justify-between gap-3">
+              <Button
+                type="button"
+                variant="secondary"
+                disabled={step === 1}
+                onClick={() => setStep((s) => Math.max(1, s - 1))}
+              >
+                <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+                Quay lại
+              </Button>
+
+              {step < 4 ? (
+                <Button
+                  type="button"
+                  variant="primary"
+                  onClick={() => setStep((s) => Math.min(4, s + 1))}
+                >
+                  Tiếp tục
+                  <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                </Button>
+              ) : (
+                <Button
+                  type="button"
+                  variant="primary"
+                  onClick={handleComplete}
+                >
+                  <Check className="h-4 w-4" aria-hidden="true" />
+                  Hoàn tất thiết lập
+                </Button>
+              )}
+            </CardFooter>
+          </Card>
+        </main>
+      </div>
+
+      <Toast
+        open={toast.open}
+        message={toast.message}
+        tone={toast.tone}
+        onClose={toast.dismiss}
+      />
+    </div>
+  );
+}
