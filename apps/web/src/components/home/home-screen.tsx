@@ -7,6 +7,7 @@ import {
   MapPin,
   RefreshCw,
   RotateCcw,
+  SlidersHorizontal,
   Smartphone,
   Star,
 } from 'lucide-react';
@@ -59,6 +60,7 @@ import {
   formatDistance,
   mockSuggestionEngine,
 } from './mock-engine';
+import { localSettingsRepository } from '../settings/settings-repository';
 
 const MEAL_OPTIONS: SegmentedOption<Meal>[] = [
   { value: 'sang', label: 'Sáng' },
@@ -113,11 +115,28 @@ export function HomeScreen({
     DEFAULT_REPEAT_WINDOW,
   );
   const [minRating, setMinRating] = React.useState<number>(DEFAULT_MIN_RATING);
+  const [anchors, setAnchors] = React.useState<{ home: string; work: string }>({
+    home: 'Nhà',
+    work: 'Công ty',
+  });
   const [history, setHistory] =
     React.useState<HistoryEntry[]>(INITIAL_MOCK_HISTORY);
   const [lockscreenPrefs, setLockscreenPrefs] =
     React.useState<LockscreenPreferences>(DEFAULT_LOCKSCREEN_PREFS);
   const toast = useToast();
+
+  React.useEffect(() => {
+    const saved = localSettingsRepository.load();
+    setAvoid(saved.settings.avoid);
+    setRepeatWindowDays(saved.settings.repeatWindowDays);
+    setMinRating(saved.settings.minRating);
+    const home = saved.anchors.find((a) => a.key === 'home')?.label;
+    const work = saved.anchors.find((a) => a.key === 'work')?.label;
+    setAnchors({
+      home: home || 'Nhà',
+      work: work || 'Công ty',
+    });
+  }, []);
 
   const ctx = React.useMemo<EngineContext>(
     () => ({
@@ -130,10 +149,10 @@ export function HomeScreen({
         minRating,
       },
       history,
-      anchors: { home: 'Nhà', work: 'Công ty' },
+      anchors,
       dishes: MOCK_DISHES,
     }),
-    [meal, weather, lunar, avoid, repeatWindowDays, minRating, history],
+    [meal, weather, lunar, avoid, repeatWindowDays, minRating, history, anchors],
   );
 
   const pickResult = React.useMemo(
@@ -270,6 +289,16 @@ export function HomeScreen({
             <span className="inline-flex items-center rounded-full border border-warn/45 bg-warn/10 px-3 py-1 text-xs font-medium text-warn">
               Dữ liệu quán minh họa
             </span>
+            <Link
+              href="/settings"
+              className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-line bg-surface-2 px-3 py-1.5 text-xs font-semibold text-fg transition-colors hover:border-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+            >
+              <SlidersHorizontal
+                className="h-3.5 w-3.5 text-accent"
+                aria-hidden="true"
+              />
+              Cài đặt
+            </Link>
             <Link
               href="/install"
               className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-line bg-surface-2 px-3 py-1.5 text-xs font-semibold text-fg transition-colors hover:border-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
