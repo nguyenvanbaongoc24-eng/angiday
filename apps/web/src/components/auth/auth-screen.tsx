@@ -38,7 +38,7 @@ export function AuthScreen({ service = localAuthService }: AuthScreenProps) {
   const router = useRouter();
   const searchParams = useSearchParams();
   const nextPath = sanitizeNextPath(searchParams.get('next'));
-  const redirectedFromProtected = Boolean(searchParams.get('next'));
+  const redirectedFromProtected = nextPath !== '/';
 
   const [session, setSession] = React.useState<AuthSession | null>(null);
   const [email, setEmail] = React.useState('');

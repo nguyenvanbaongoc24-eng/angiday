@@ -20,6 +20,8 @@ describe('auth contract & localAuthService (A2.3)', () => {
     expect(sanitizeNextPath('/onboarding')).toBe('/onboarding');
     expect(sanitizeNextPath('https://evil.example')).toBe('/');
     expect(sanitizeNextPath('//evil.example/phish')).toBe('/');
+    expect(sanitizeNextPath('/\\evil.example/phish')).toBe('/');
+    expect(sanitizeNextPath('/login')).toBe('/');
     expect(sanitizeNextPath(null)).toBe('/');
   });
 

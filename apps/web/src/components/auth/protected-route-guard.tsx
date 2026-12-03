@@ -35,14 +35,24 @@ export function ProtectedRouteGuard({
       return;
     }
 
-    const session = service.getSession();
-    if (!session) {
-      const target = pathname || '/';
-      router.replace(`/login?next=${encodeURIComponent(target)}`);
-      setAllowed(false);
-    } else {
-      setAllowed(true);
-    }
+    const checkSession = () => {
+      const session = service.getSession();
+      if (!session) {
+        const target = pathname || '/';
+        router.replace(`/login?next=${encodeURIComponent(target)}`);
+        setAllowed(false);
+      } else {
+        setAllowed(true);
+      }
+    };
+
+    checkSession();
+    window.addEventListener('angiday-auth-change', checkSession);
+    window.addEventListener('storage', checkSession);
+    return () => {
+      window.removeEventListener('angiday-auth-change', checkSession);
+      window.removeEventListener('storage', checkSession);
+    };
   }, [mustEnforce, pathname, router, service]);
 
   if (!allowed) {
