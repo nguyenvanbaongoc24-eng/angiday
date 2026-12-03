@@ -17,6 +17,7 @@ import {
   DEFAULT_LOCKSCREEN_PREFS,
   type LockscreenPreferences,
 } from '../../theme/lockscreen';
+import { AuthHeaderControl } from '../auth';
 import {
   LockscreenPreview,
   ThemePicker,
@@ -306,6 +307,7 @@ export function HomeScreen({
               <Smartphone className="h-3.5 w-3.5 text-accent" aria-hidden="true" />
               Cài ứng dụng
             </Link>
+            <AuthHeaderControl />
             <ThemeToggle />
           </div>
         </header>
