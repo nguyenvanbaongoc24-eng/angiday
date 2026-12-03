@@ -1,10 +1,15 @@
 begin;
-select plan(11);
+select plan(13);
 insert into auth.users(id, aud, role) values ('90000000-0000-0000-0000-000000000001', 'authenticated', 'authenticated');
 insert into public.user_settings(user_id, meal_times, lead_minutes, location_consent_granted) values ('90000000-0000-0000-0000-000000000001', '{"sang":"07:30","trua":"12:00","toi":"19:00"}', 30, true);
 insert into public.anchors(id, user_id, name, lat, lng) values ('91000000-0000-0000-0000-000000000001', '90000000-0000-0000-0000-000000000001', 'fixture', 0, 0);
 insert into public.meal_anchors(user_id, meal, anchor_id) values ('90000000-0000-0000-0000-000000000001', 'trua', '91000000-0000-0000-0000-000000000001');
 insert into public.meal_anchors(user_id, meal, anchor_id) values ('90000000-0000-0000-0000-000000000001', 'sang', '91000000-0000-0000-0000-000000000001');
+set local role service_role;
+select is(jsonb_array_length(public.claim_scheduler_batch('2026-12-03T04:32:00Z', 20)->'jobs'), 0, 'user without push subscription is not claimed');
+select is(jsonb_array_length(public.claim_scheduler_batch('2026-12-03T04:32:00Z', 20)->'catalog'->'dishes'), 0, 'empty batch skips catalog payload');
+reset role;
+insert into public.push_subscriptions(user_id, endpoint, p256dh, auth) values ('90000000-0000-0000-0000-000000000001', 'https://fcm.googleapis.com/fcm/send/batch-user-1', repeat('A', 87), repeat('a', 22));
 set local role service_role;
 select is(jsonb_array_length(public.claim_scheduler_batch('2026-12-03T04:29:00Z', 20)->'jobs'), 0, 'future meal is not due');
 select is(jsonb_array_length(public.claim_scheduler_batch('2026-12-03T04:32:00Z', 20)->'jobs'), 1, 'due meal is claimed');
@@ -24,6 +29,7 @@ insert into auth.users(id,aud,role) select md5('scheduler-test-user-' || n)::uui
 insert into public.user_settings(user_id,location_consent_granted) select md5('scheduler-test-user-' || n)::uuid, true from generate_series(1,200) n;
 insert into public.anchors(id,user_id,name,lat,lng) select md5('scheduler-test-anchor-' || n)::uuid, md5('scheduler-test-user-' || n)::uuid, 'fixture', 0, 0 from generate_series(1,200) n;
 insert into public.meal_anchors(user_id,meal,anchor_id) select md5('scheduler-test-user-' || n)::uuid, 'trua', md5('scheduler-test-anchor-' || n)::uuid from generate_series(1,200) n;
+insert into public.push_subscriptions(user_id,endpoint,p256dh,auth) select md5('scheduler-test-user-' || n)::uuid, 'https://fcm.googleapis.com/fcm/send/batch-bulk-' || n, repeat('A', 87), repeat('a', 22) from generate_series(1,200) n;
 set local role service_role;
 select is(jsonb_array_length(public.claim_scheduler_batch('2026-12-03T04:32:00Z', 100)->'jobs'), 100, 'first batch claims 100 due users');
 select is(jsonb_array_length(public.claim_scheduler_batch('2026-12-03T04:32:00Z', 100)->'jobs'), 100, 'second batch claims remaining 100');

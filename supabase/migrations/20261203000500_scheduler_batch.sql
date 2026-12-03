@@ -47,6 +47,7 @@ begin
     join public.meal_anchors ma on ma.user_id = s.user_id and ma.meal = m.meal
     join public.anchors a on a.id = ma.anchor_id and a.user_id = s.user_id
     where s.location_consent_granted and not s.quiet_mode and a.lat is not null and a.lng is not null
+      and exists (select 1 from public.push_subscriptions p where p.user_id = s.user_id)
   )
   insert into public.suggestions(user_id, meal, local_date, notify_at)
   select user_id, meal, local_date, notify_at from due where notify_at <= p_now and notify_at >= p_now - interval '1 day'
@@ -62,6 +63,7 @@ begin
     join public.anchors a on a.id = m.anchor_id and a.user_id = q.user_id
     where q.notify_at <= p_now and q.notify_at >= p_now - interval '20 minutes' and q.claimed_at is null and q.sent_at is null
       and q.delivery_status is null and s.location_consent_granted and not s.quiet_mode and a.lat is not null and a.lng is not null
+      and exists (select 1 from public.push_subscriptions p where p.user_id = q.user_id)
     order by q.notify_at, q.id for update of q skip locked limit p_limit
   ), claimed as (
     update public.suggestions q set claimed_at = p_now, claim_token = token, attempts = q.attempts + 1
@@ -76,7 +78,7 @@ begin
       'history', coalesce((select jsonb_agg(jsonb_build_object('id',h.dish_id,'eatenAt',h.eaten_at)) from public.eat_history h where h.user_id = q.user_id and h.eaten_at >= p_now - interval '31 days'), '[]'::jsonb),
       'subscriptions', coalesce((select jsonb_agg(jsonb_build_object('id',p.id,'endpoint',p.endpoint,'keys',jsonb_build_object('p256dh',p.p256dh,'auth',p.auth))) from public.push_subscriptions p where p.user_id = q.user_id), '[]'::jsonb)
     )), '[]'::jsonb),
-    'catalog', jsonb_build_object('dishes',coalesce((select jsonb_agg(to_jsonb(d)) from public.dishes d),'[]'::jsonb),'restaurants',coalesce((select jsonb_agg(to_jsonb(r)) from public.restaurants r),'[]'::jsonb),'links',coalesce((select jsonb_agg(to_jsonb(l)) from public.dish_restaurants l),'[]'::jsonb))
+    'catalog', case when count(q.id) > 0 then jsonb_build_object('dishes',coalesce((select jsonb_agg(to_jsonb(d)) from public.dishes d),'[]'::jsonb),'restaurants',coalesce((select jsonb_agg(to_jsonb(r)) from public.restaurants r),'[]'::jsonb),'links',coalesce((select jsonb_agg(to_jsonb(l)) from public.dish_restaurants l),'[]'::jsonb)) else jsonb_build_object('dishes','[]'::jsonb,'restaurants','[]'::jsonb,'links','[]'::jsonb) end
   ) into result from claimed q join public.user_settings s on s.user_id = q.user_id join public.meal_anchors m on m.user_id = q.user_id and m.meal = q.meal join public.anchors a on a.user_id = q.user_id and a.id = m.anchor_id;
   return result;
 end $$;

@@ -13,7 +13,9 @@ export interface BatchDependencies {
   now(): number;
 }
 export async function processBatch(deps: BatchDependencies, now: Date, options: { limit?: number; concurrency?: number; timeoutMs?: number } = {}) {
-  const jobs = await deps.claim(now, options.limit ?? 20), weather = await deps.weather(jobs);
+  const jobs = await deps.claim(now, options.limit ?? 20);
+  if (!jobs.length) return { claimed: 0, processed: 0 };
+  const weather = await deps.weather(jobs);
   const results: BatchResult[] = [], expired: string[] = [];
   let cursor = 0;
   async function work() {
@@ -46,7 +48,9 @@ export async function processBatch(deps: BatchDependencies, now: Date, options: 
     }
   }
   await Promise.all(Array.from({ length: Math.max(1, Math.min(10, options.concurrency ?? 10)) }, () => work()));
-  if (expired.length) await deps.prune(expired);
   if (results.length) await deps.finish(results);
+  if (expired.length) {
+    try { await deps.prune(expired); } catch { /* Best-effort prune after delivery status is recorded. */ }
+  }
   return { claimed: jobs.length, processed: results.length };
 }

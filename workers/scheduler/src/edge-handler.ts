@@ -9,7 +9,7 @@ async function matches(a: string, b: string): Promise<boolean> {
 export function createEdgeHandler(deps: Dependencies) {
   return async (request: Request): Promise<Response> => {
     if (request.method !== 'POST') return new Response(null, { status: 405 });
-    if (!deps.secret) return new Response(null, { status: 503 });
+    if (!deps.secret || deps.secret.length < 32) return new Response(null, { status: 503 });
     if (!(await matches(request.headers.get('x-angiday-cron') ?? '', deps.secret))) return new Response(null, { status: 401 });
     const task = Promise.resolve().then(() => deps.start()).catch(() => { console.error(JSON.stringify({ event: 'scheduler_unavailable' })); });
     deps.waitUntil(task);
