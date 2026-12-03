@@ -34,19 +34,26 @@ export const CardHeader = React.forwardRef<
 ));
 CardHeader.displayName = 'CardHeader';
 
-export const CardTitle = React.forwardRef<
-  HTMLHeadingElement,
-  React.HTMLAttributes<HTMLHeadingElement>
->(({ className, ...props }, ref) => (
-  <h3
-    ref={ref}
-    className={cn(
-      'font-display text-base font-semibold leading-snug text-fg',
-      className,
-    )}
-    {...props}
-  />
-));
+export interface CardTitleProps
+  extends React.HTMLAttributes<HTMLHeadingElement> {
+  as?: 'h2' | 'h3';
+}
+
+export const CardTitle = React.forwardRef<HTMLHeadingElement, CardTitleProps>(
+  ({ className, as = 'h2', ...props }, ref) => {
+    const Comp = as;
+    return (
+      <Comp
+        ref={ref}
+        className={cn(
+          'font-display text-base font-semibold leading-snug text-fg',
+          className,
+        )}
+        {...props}
+      />
+    );
+  },
+);
 CardTitle.displayName = 'CardTitle';
 
 export const CardDescription = React.forwardRef<

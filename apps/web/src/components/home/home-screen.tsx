@@ -130,17 +130,49 @@ export function HomeScreen({
   const toast = useToast();
 
   React.useEffect(() => {
-    const saved = localSettingsRepository.load();
-    setAvoid(saved.settings.avoid);
-    setRepeatWindowDays(saved.settings.repeatWindowDays);
-    setMinRating(saved.settings.minRating);
-    const home = saved.anchors.find((a) => a.key === 'home')?.label;
-    const work = saved.anchors.find((a) => a.key === 'work')?.label;
-    setAnchors({
-      home: home || 'Nhà',
-      work: work || 'Công ty',
-    });
+    let active = true;
+    localSettingsRepository
+      .loadAsync()
+      .then((saved) => {
+        if (!active) return;
+        setAvoid(saved.settings.avoid);
+        setRepeatWindowDays(saved.settings.repeatWindowDays);
+        setMinRating(saved.settings.minRating);
+        if (saved.settings.themePrefs) {
+          setLockscreenPrefs(saved.settings.themePrefs);
+        }
+        const home = saved.anchors.find((a) => a.key === 'home')?.label;
+        const work = saved.anchors.find((a) => a.key === 'work')?.label;
+        setAnchors({
+          home: home || 'Nhà',
+          work: work || 'Công ty',
+        });
+      })
+      .catch(() => {
+        // Keep defaults if remote settings are unavailable while unauthenticated.
+      });
+    return () => {
+      active = false;
+    };
   }, []);
+
+  const persistLockscreenPrefs = React.useCallback(
+    (next: LockscreenPreferences) => {
+      setLockscreenPrefs(next);
+      localSettingsRepository
+        .loadAsync()
+        .then((bundle) =>
+          localSettingsRepository.saveAsync({
+            ...bundle,
+            settings: { ...bundle.settings, themePrefs: next },
+          }),
+        )
+        .catch(() => {
+          // Non-fatal: keep local UI state updated even if save fails.
+        });
+    },
+    [],
+  );
 
   const dishById = React.useMemo(
     () => new Map(dishes.map((d) => [d.id, d])),
@@ -309,6 +341,7 @@ export function HomeScreen({
             </span>
             <Link
               href="/settings"
+              prefetch={false}
               className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-line bg-surface-2 px-3 py-1.5 text-xs font-semibold text-fg transition-colors hover:border-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
             >
               <SlidersHorizontal
@@ -578,14 +611,14 @@ export function HomeScreen({
                 <ThemePicker
                   value={lockscreenPrefs.themeId}
                   onChange={(themeId) =>
-                    setLockscreenPrefs((prev) => ({ ...prev, themeId }))
+                    persistLockscreenPrefs({ ...lockscreenPrefs, themeId })
                   }
                 />
                 <div className="border-t border-line pt-5">
                   <ThemeTuner
                     value={lockscreenPrefs}
                     onChange={(patch) =>
-                      setLockscreenPrefs((prev) => ({ ...prev, ...patch }))
+                      persistLockscreenPrefs({ ...lockscreenPrefs, ...patch })
                     }
                   />
                 </div>
