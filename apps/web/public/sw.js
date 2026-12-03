@@ -18,11 +18,29 @@ function sanitizeIconPath(raw) {
   if (
     !trimmed.startsWith('/') ||
     trimmed.startsWith('//') ||
-    trimmed.includes('\\')
+    trimmed.includes('\\') ||
+    /[\r\n\t]/.test(trimmed)
   ) {
     return DEFAULT_ICON;
   }
-  return trimmed;
+  try {
+    const parsed = new URL(trimmed, self.location.origin);
+    if (parsed.origin !== self.location.origin) {
+      return DEFAULT_ICON;
+    }
+    return parsed.pathname;
+  } catch {
+    return DEFAULT_ICON;
+  }
+}
+
+function isSameOriginUrl(url) {
+  if (typeof url !== 'string') return false;
+  try {
+    return new URL(url).origin === self.location.origin;
+  } catch {
+    return false;
+  }
 }
 
 function buildTargetUrl(suggestionId) {
@@ -98,12 +116,14 @@ self.addEventListener('notificationclick', (event) => {
       .matchAll({ type: 'window', includeUncontrolled: true })
       .then((windowClients) => {
         for (const client of windowClients) {
-          if (
-            typeof client.url === 'string' &&
-            client.url.startsWith(self.location.origin)
-          ) {
+          if (isSameOriginUrl(client.url)) {
             if (typeof client.navigate === 'function') {
-              return client.navigate(targetUrl).then(() => client.focus());
+              return client
+                .navigate(targetUrl)
+                .then((navigated) =>
+                  navigated ? navigated.focus() : self.clients.openWindow(targetUrl),
+                )
+                .catch(() => self.clients.openWindow(targetUrl));
             }
             return client.focus();
           }

@@ -98,6 +98,51 @@ describe('service worker push & notificationclick handlers (Issue #19)', () => {
         data: { suggestionId: null },
       }),
     );
+
+    // Tab/control-char icon bypass attempt falls back to default icon
+    let pTab: Promise<unknown> | undefined;
+    sw.listeners.get('push')?.({
+      data: {
+        json: () => ({
+          title: 'Cơm tấm',
+          body: 'Test',
+          icon: '/\t/evil.example/icon.png',
+        }),
+      },
+      waitUntil: (p: Promise<unknown>) => {
+        pTab = p;
+      },
+    });
+    await pTab;
+    expect(sw.showNotification).toHaveBeenLastCalledWith(
+      'Cơm tấm',
+      expect.objectContaining({ icon: '/icons/icon-192.png' }),
+    );
+  });
+
+  it('falls back to openWindow when client.navigate rejects on notificationclick', async () => {
+    const sw = loadServiceWorker();
+    sw.matchAll.mockResolvedValueOnce([
+      {
+        url: 'https://angiday.test/',
+        navigate: vi.fn().mockRejectedValue(new Error('not navigable')),
+        focus: vi.fn(),
+      },
+    ]);
+
+    let p: Promise<unknown> | undefined;
+    sw.listeners.get('notificationclick')?.({
+      notification: {
+        close: vi.fn(),
+        data: { suggestionId: 'abc-123' },
+      },
+      waitUntil: (promise: Promise<unknown>) => {
+        p = promise;
+      },
+    });
+    await p;
+
+    expect(sw.openWindow).toHaveBeenCalledWith('https://angiday.test/s/abc-123');
   });
 
   it('opens same-origin /s/{id} on notificationclick and falls back to / for invalid IDs', async () => {
