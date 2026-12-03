@@ -1,0 +1,44 @@
+import {
+  DEFAULT_MIN_REVIEWS,
+  evaluate,
+  pick,
+  reasonsFor,
+  shortWhy,
+  shuffle,
+} from '../../../../../packages/engine/src';
+import type { Meal, SuggestionEngine, Weather } from './engine-contract';
+
+export { DEFAULT_MIN_REVIEWS };
+
+export const MEAL_META: Record<
+  Meal,
+  { label: string; anchor: 'home' | 'work' }
+> = {
+  sang: { label: 'Bữa sáng', anchor: 'home' },
+  trua: { label: 'Bữa trưa', anchor: 'work' },
+  toi: { label: 'Bữa tối', anchor: 'home' },
+};
+
+export const WEATHER_META: Record<Weather, { tempC: number; label: string }> = {
+  nong: { tempC: 35, label: 'Nắng 35°C' },
+  mua: { tempC: 24, label: 'Mưa 24°C' },
+  mat: { tempC: 28, label: 'Dịu mát 28°C' },
+};
+
+export function formatDistance(meters: number): string {
+  if (meters >= 1000) {
+    return `${(meters / 1000).toFixed(1).replace('.', ',')} km`;
+  }
+  return `${meters} m`;
+}
+
+/**
+ * Production adapter wired directly to `@angiday/engine` (`packages/engine`).
+ */
+export const realSuggestionEngine: SuggestionEngine = {
+  evaluate,
+  pick,
+  reasonsFor,
+  shortReasonFor: shortWhy,
+  shuffle,
+};

@@ -16,8 +16,8 @@ export function CandidateRanking({
   const sorted = React.useMemo(
     () =>
       [...candidates].sort((a, b) => {
-        const aDropped = a.dropReason !== null ? 1 : 0;
-        const bDropped = b.dropReason !== null ? 1 : 0;
+        const aDropped = a.drop !== null ? 1 : 0;
+        const bDropped = b.drop !== null ? 1 : 0;
         if (aDropped !== bDropped) return aDropped - bDropped;
         return b.score - a.score;
       }),
@@ -29,7 +29,7 @@ export function CandidateRanking({
     [candidates],
   );
 
-  const eligibleCount = candidates.filter((c) => c.dropReason === null).length;
+  const eligibleCount = candidates.filter((c) => c.drop === null).length;
 
   return (
     <section aria-labelledby="home-ranking-heading" className="space-y-3">
@@ -53,14 +53,14 @@ export function CandidateRanking({
         aria-label={`Danh sách ứng viên ${mealLabel.toLowerCase()}`}
       >
         {sorted.map((item) => {
-          const isDropped = item.dropReason !== null;
-          const isSelected = !isDropped && item.dish.id === selectedDishId;
+          const isDropped = item.drop !== null;
+          const isSelected = !isDropped && item.d.id === selectedDishId;
           const pct = Math.max(8, Math.round((item.score / maxScore) * 100));
 
           return (
             <li
-              key={item.dish.id}
-              data-candidate-id={item.dish.id}
+              key={item.d.id}
+              data-candidate-id={item.d.id}
               data-candidate-status={
                 isDropped ? 'dropped' : isSelected ? 'selected' : 'eligible'
               }
@@ -75,7 +75,7 @@ export function CandidateRanking({
                     !isDropped && !isSelected && 'text-fg',
                   )}
                 >
-                  {item.dish.name}
+                  {item.d.name}
                 </span>
                 {isSelected ? (
                   <span className="shrink-0 rounded-full bg-accent px-2 py-0.5 text-[11px] font-semibold text-accent-ink">
@@ -86,7 +86,7 @@ export function CandidateRanking({
 
               {isDropped ? (
                 <span className="text-xs font-medium text-bad sm:text-right">
-                  {item.dropReason}
+                  {item.drop}
                 </span>
               ) : (
                 <div className="flex items-center gap-2.5">
