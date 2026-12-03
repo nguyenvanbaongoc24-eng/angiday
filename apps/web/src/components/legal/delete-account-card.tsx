@@ -1,6 +1,7 @@
 'use client';
 
-import { AlertTriangle, CheckCircle2, Trash2 } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, LogIn, Trash2 } from 'lucide-react';
+import Link from 'next/link';
 import * as React from 'react';
 import {
   Button,
@@ -26,6 +27,7 @@ export function DeleteAccountCard({
   const [confirmText, setConfirmText] = React.useState('');
   const [deleting, setDeleting] = React.useState(false);
   const [deleted, setDeleted] = React.useState(false);
+  const [reauthRequired, setReauthRequired] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
   const toast = useToast();
   const inputId = React.useId();
@@ -36,6 +38,7 @@ export function DeleteAccountCard({
     if (!canDelete || deleting) return;
     setDeleting(true);
     setError(null);
+    setReauthRequired(false);
 
     const result = await service.deleteAccount();
     setDeleting(false);
@@ -44,6 +47,13 @@ export function DeleteAccountCard({
       setDeleted(true);
       setConfirmText('');
       toast.show('Đã xóa tài khoản và toàn bộ dữ liệu cá nhân.', 'success');
+    } else if (result.reauthRequired) {
+      setReauthRequired(true);
+      setError(
+        result.errorMessage ??
+          'Phiên đăng nhập đã quá 15 phút. Vui lòng đăng nhập lại trước khi xóa tài khoản.',
+      );
+      toast.show('Cần đăng nhập lại để xác nhận xóa tài khoản.', 'warn');
     } else {
       setError(result.errorMessage ?? 'Không thể xóa tài khoản lúc này.');
       toast.show('Xóa tài khoản thất bại. Vui lòng thử lại.', 'warn');
@@ -115,7 +125,25 @@ export function DeleteAccountCard({
               />
             </div>
 
-            {error ? (
+            {reauthRequired ? (
+              <div
+                role="alert"
+                data-testid="reauth-required-banner"
+                className="space-y-2.5 rounded-xl border border-warn/45 bg-warn/10 p-3.5 text-xs text-fg"
+              >
+                <p className="font-semibold text-warn">
+                  Cần xác thực lại phiên đăng nhập
+                </p>
+                <p className="leading-relaxed text-muted">{error}</p>
+                <Link
+                  href="/login?next=%2Fsettings%23delete-account"
+                  className="inline-flex min-h-9 items-center gap-1.5 rounded-xl bg-gradient-to-br from-accent to-accent-end px-3 py-1.5 text-xs font-semibold text-accent-ink transition-opacity hover:opacity-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+                >
+                  <LogIn className="h-3.5 w-3.5" aria-hidden="true" />
+                  Đăng nhập lại để tiếp tục
+                </Link>
+              </div>
+            ) : error ? (
               <p role="alert" className="text-xs text-bad">
                 {error}
               </p>
