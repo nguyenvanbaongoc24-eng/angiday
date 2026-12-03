@@ -25,7 +25,11 @@ import {
   ThemeTuner,
   type NotificationSuggestion,
 } from '../lockscreen';
-import { localSettingsRepository } from '../settings/settings-repository';
+import type { UserSettingsRecord } from '../settings/settings-contract';
+import {
+  clearLegacyLocalSettings,
+  settingsRepository,
+} from '../settings/settings-repository';
 import {
   Button,
   Card,
@@ -104,11 +108,14 @@ export interface HomeScreenProps {
   engine?: SuggestionEngine;
   /** Injectable dishes catalog; defaults to `SEED_DISHES`. */
   dishes?: UiDish[];
+  /** Whether the visitor has an active session cookie (avoids unauthenticated 401 calls). */
+  isAuthenticated?: boolean;
 }
 
 export function HomeScreen({
   engine = realSuggestionEngine,
   dishes = SEED_DISHES,
+  isAuthenticated = false,
 }: HomeScreenProps) {
   const [meal, setMeal] = React.useState<Meal>('trua');
   const [weather, setWeather] = React.useState<Weather>('mua');
@@ -127,14 +134,23 @@ export function HomeScreen({
     React.useState<{ id: string; ago: number }[]>(INITIAL_HISTORY);
   const [lockscreenPrefs, setLockscreenPrefs] =
     React.useState<LockscreenPreferences>(DEFAULT_LOCKSCREEN_PREFS);
+  const loadedSettingsRef = React.useRef<UserSettingsRecord | undefined>(
+    undefined,
+  );
+  const themeDebounceRef = React.useRef<ReturnType<typeof setTimeout> | null>(
+    null,
+  );
   const toast = useToast();
 
   React.useEffect(() => {
+    clearLegacyLocalSettings();
+    if (!isAuthenticated) return;
     let active = true;
-    localSettingsRepository
+    settingsRepository
       .loadAsync()
       .then((saved) => {
         if (!active) return;
+        loadedSettingsRef.current = saved.settings;
         setAvoid(saved.settings.avoid);
         setRepeatWindowDays(saved.settings.repeatWindowDays);
         setMinRating(saved.settings.minRating);
@@ -149,29 +165,45 @@ export function HomeScreen({
         });
       })
       .catch(() => {
-        // Keep defaults if remote settings are unavailable while unauthenticated.
+        // Keep defaults if remote settings are unavailable.
       });
     return () => {
       active = false;
+    };
+  }, [isAuthenticated]);
+
+  React.useEffect(() => {
+    return () => {
+      if (themeDebounceRef.current) {
+        clearTimeout(themeDebounceRef.current);
+      }
     };
   }, []);
 
   const persistLockscreenPrefs = React.useCallback(
     (next: LockscreenPreferences) => {
       setLockscreenPrefs(next);
-      localSettingsRepository
-        .loadAsync()
-        .then((bundle) =>
-          localSettingsRepository.saveAsync({
-            ...bundle,
-            settings: { ...bundle.settings, themePrefs: next },
-          }),
-        )
-        .catch(() => {
-          // Non-fatal: keep local UI state updated even if save fails.
-        });
+      if (!isAuthenticated) return;
+      if (themeDebounceRef.current) {
+        clearTimeout(themeDebounceRef.current);
+      }
+      themeDebounceRef.current = setTimeout(() => {
+        settingsRepository
+          .saveThemePrefsAsync(next, loadedSettingsRef.current)
+          .then(() => {
+            if (loadedSettingsRef.current) {
+              loadedSettingsRef.current = {
+                ...loadedSettingsRef.current,
+                themePrefs: next,
+              };
+            }
+          })
+          .catch(() => {
+            // Non-fatal: keep local UI state updated even if save fails.
+          });
+      }, 400);
     },
-    [],
+    [isAuthenticated],
   );
 
   const dishById = React.useMemo(

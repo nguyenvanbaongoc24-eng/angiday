@@ -39,6 +39,19 @@ test.describe('A3.1 Full user journey & accessibility verification', () => {
     await page.getByRole('checkbox').check();
     const workLabelInput = page.getByPlaceholder('Công ty');
     await workLabelInput.fill('Văn phòng Q1');
+    const mealPicker = page.getByTestId('meal-anchor-picker');
+    await mealPicker
+      .getByRole('group', { name: 'Điểm neo cho Bữa sáng' })
+      .getByRole('button', { name: /Nhà/ })
+      .click();
+    await mealPicker
+      .getByRole('group', { name: 'Điểm neo cho Bữa trưa' })
+      .getByRole('button', { name: /Văn phòng Q1/ })
+      .click();
+    await mealPicker
+      .getByRole('group', { name: 'Điểm neo cho Bữa tối' })
+      .getByRole('button', { name: /Nhà/ })
+      .click();
     await page.getByRole('button', { name: 'Tiếp tục' }).click();
 
     await page
@@ -46,8 +59,12 @@ test.describe('A3.1 Full user journey & accessibility verification', () => {
       .click();
     await page.getByRole('button', { name: 'Hoàn tất thiết lập' }).click();
 
-    // 2. Home screen reflects onboarding settings
+    // 2. Home screen reflects remote onboarding settings & cleared legacy localStorage
     await page.waitForURL('**/');
+    const legacyKey = await page.evaluate(() =>
+      window.localStorage.getItem('angiday.user_settings.v1'),
+    );
+    expect(legacyKey).toBeNull();
     const suggestionCard = page.getByTestId('current-suggestion');
     await expect(suggestionCard).toBeVisible();
     await expect(suggestionCard).toContainText('Văn phòng Q1');

@@ -28,15 +28,18 @@ import {
   type SegmentedOption,
 } from '../ui';
 import { AnchorPicker } from './anchor-picker';
+import { MealAnchorPicker } from './meal-anchor-picker';
 import {
   DEFAULT_SETTINGS_BUNDLE,
   LOCATION_CONSENT_PLACEHOLDER,
+  SettingsApiError,
   type AnchorRecord,
   type LeadMinutes,
+  type MealAnchorMappings,
   type SettingsBundle,
   type SettingsRepository,
 } from './settings-contract';
-import { localSettingsRepository } from './settings-repository';
+import { settingsRepository } from './settings-repository';
 
 const LEAD_OPTIONS: SegmentedOption<'15' | '30' | '45'>[] = [
   { value: '15', label: '15 phút' },
@@ -56,12 +59,14 @@ export interface SettingsScreenProps {
 }
 
 export function SettingsScreen({
-  repository = localSettingsRepository,
+  repository = settingsRepository,
   footerSlot,
 }: SettingsScreenProps) {
   const [bundle, setBundle] = React.useState<SettingsBundle>(
     DEFAULT_SETTINGS_BUNDLE,
   );
+  const [saving, setSaving] = React.useState(false);
+  const [saveError, setSaveError] = React.useState<string | null>(null);
   const toast = useToast();
 
   React.useEffect(() => {
@@ -79,20 +84,30 @@ export function SettingsScreen({
     };
   }, [repository]);
 
-  const { settings, anchors } = bundle;
+  const { settings, anchors, mealAnchors } = bundle;
   const homeAnchor =
     anchors.find((a) => a.key === 'home') ?? DEFAULT_SETTINGS_BUNDLE.anchors[0]!;
   const workAnchor =
     anchors.find((a) => a.key === 'work') ?? DEFAULT_SETTINGS_BUNDLE.anchors[1]!;
 
   const updateAnchor = (next: AnchorRecord) => {
+    setSaveError(null);
     setBundle((prev) => ({
       ...prev,
       anchors: prev.anchors.map((a) => (a.key === next.key ? next : a)),
     }));
   };
 
+  const updateMealAnchors = (next: MealAnchorMappings) => {
+    setSaveError(null);
+    setBundle((prev) => ({
+      ...prev,
+      mealAnchors: next,
+    }));
+  };
+
   const toggleAvoid = (tag: AvoidTag) => {
+    setSaveError(null);
     setBundle((prev) => {
       const exists = prev.settings.avoid.includes(tag);
       return {
@@ -108,6 +123,7 @@ export function SettingsScreen({
   };
 
   const handleToggleConsent = (checked: boolean) => {
+    setSaveError(null);
     setBundle((prev) => ({
       settings: {
         ...prev.settings,
@@ -117,19 +133,42 @@ export function SettingsScreen({
       anchors: checked
         ? prev.anchors
         : prev.anchors.map((a) => ({ ...a, lat: null, lng: null })),
+      mealAnchors: prev.mealAnchors,
     }));
     if (!checked) {
       toast.show('Đã rút lại đồng ý vị trí và xóa tọa độ điểm neo.', 'info');
     }
   };
 
+  const formatSaveError = (err: unknown): string => {
+    if (err instanceof SettingsApiError) {
+      if (err.status === 409 && err.code === 'settings_conflict') {
+        return 'Cần bật đồng ý lưu tọa độ vị trí và chọn điểm neo hợp lệ trước khi lưu tọa độ hoặc ánh xạ bữa ăn (lỗi 409).';
+      }
+      if (err.status === 409 && err.code === 'anchor_missing') {
+        return 'Thiếu điểm neo có tọa độ cho một hoặc nhiều bữa ăn. Vui lòng chọn đủ điểm neo cho Sáng, Trưa và Tối (lỗi 409).';
+      }
+      if (err.status === 400) {
+        return err.message || 'Dữ liệu cài đặt chưa hợp lệ. Vui lòng kiểm tra lại.';
+      }
+      return err.message;
+    }
+    return 'Không thể lưu cài đặt lúc này. Vui lòng thử lại.';
+  };
+
   const handleSave = async () => {
+    setSaving(true);
+    setSaveError(null);
     try {
       const saved = await repository.saveAsync(bundle);
       setBundle(saved);
       toast.show('Đã lưu cài đặt cá nhân.', 'success');
-    } catch {
-      toast.show('Không thể lưu cài đặt lúc này. Vui lòng thử lại.', 'warn');
+    } catch (err) {
+      const msg = formatSaveError(err);
+      setSaveError(msg);
+      toast.show(msg, 'warn');
+    } finally {
+      setSaving(false);
     }
   };
 
@@ -363,18 +402,25 @@ export function SettingsScreen({
 
               <AnchorPicker
                 anchor={homeAnchor}
-                title="Nhà (sáng, tối)"
-                subtitle="Điểm neo cho bữa sáng và bữa tối."
+                title="Điểm neo: Nhà"
+                subtitle="Đặt địa chỉ hoặc khu vực quanh nơi ở của bạn."
                 consentGranted={settings.locationConsentGranted}
                 onChange={updateAnchor}
               />
 
               <AnchorPicker
                 anchor={workAnchor}
-                title="Công ty (trưa)"
-                subtitle="Điểm neo cho bữa trưa."
+                title="Điểm neo: Công ty"
+                subtitle="Đặt địa chỉ hoặc khu vực quanh nơi làm việc / học tập."
                 consentGranted={settings.locationConsentGranted}
                 onChange={updateAnchor}
+              />
+
+              <MealAnchorPicker
+                anchors={anchors}
+                mappings={mealAnchors}
+                consentGranted={settings.locationConsentGranted}
+                onChange={updateMealAnchors}
               />
 
               <p className="text-[11px] text-muted">
@@ -383,10 +429,25 @@ export function SettingsScreen({
             </CardContent>
           </Card>
 
+          {saveError ? (
+            <div
+              role="alert"
+              data-testid="settings-save-error"
+              className="rounded-xl border border-bad/40 bg-bad/10 px-4 py-3 text-xs font-medium text-bad"
+            >
+              {saveError}
+            </div>
+          ) : null}
+
           <div className="flex justify-end">
-            <Button type="button" variant="primary" onClick={handleSave}>
+            <Button
+              type="button"
+              variant="primary"
+              disabled={saving}
+              onClick={handleSave}
+            >
               <Save className="h-4 w-4" aria-hidden="true" />
-              Lưu cài đặt
+              {saving ? 'Đang lưu…' : 'Lưu cài đặt'}
             </Button>
           </div>
 

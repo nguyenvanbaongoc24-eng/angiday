@@ -5,16 +5,37 @@ import {
 import type { AvoidTag, Meal } from '../home/engine-contract';
 
 /**
- * Typed persistence contract mirroring `user_settings` and `anchors`
- * from C0.2 / C2.2.
- *
- * Flip `NEXT_PUBLIC_USE_REMOTE_SETTINGS=true` (or pass `'remote'` to
- * `createSettingsRepository`) once C2.2 merges into `main`.
+ * Typed persistence contract mirroring `user_settings`, `anchors`,
+ * and `meal_anchors` from C2.2 (`docs/API.md`).
  */
 
 export type LeadMinutes = 15 | 30 | 45;
 export type AnchorKey = 'home' | 'work';
 export type SettingsStorageMode = 'local' | 'remote';
+export type MealAnchorMappings = Partial<Record<Meal, AnchorKey>>;
+
+export type SettingsErrorCode =
+  | 'anchor_missing'
+  | 'settings_conflict'
+  | 'unauthorized'
+  | 'validation_error'
+  | 'server_error';
+
+export class SettingsApiError extends Error {
+  readonly status: number;
+  readonly code?: SettingsErrorCode | string;
+
+  constructor(
+    status: number,
+    message: string,
+    code?: SettingsErrorCode | string,
+  ) {
+    super(message);
+    this.name = 'SettingsApiError';
+    this.status = status;
+    this.code = code;
+  }
+}
 
 export interface UserSettingsRecord {
   avoid: AvoidTag[];
@@ -40,6 +61,8 @@ export interface AnchorRecord {
 export interface SettingsBundle {
   settings: UserSettingsRecord;
   anchors: AnchorRecord[];
+  /** Explicit per-meal anchor choices; empty until user selects (no fixed defaults). */
+  mealAnchors: MealAnchorMappings;
 }
 
 export interface SettingsRepository {
@@ -48,6 +71,10 @@ export interface SettingsRepository {
   save(bundle: SettingsBundle): SettingsBundle;
   loadAsync(): Promise<SettingsBundle>;
   saveAsync(bundle: SettingsBundle): Promise<SettingsBundle>;
+  saveThemePrefsAsync(
+    themePrefs: LockscreenPreferences,
+    currentSettings?: UserSettingsRecord,
+  ): Promise<void>;
   clear(): void;
 }
 
@@ -87,6 +114,7 @@ export const DEFAULT_SETTINGS_BUNDLE: SettingsBundle = {
       lng: null,
     },
   ],
+  mealAnchors: {},
 };
 
 /**

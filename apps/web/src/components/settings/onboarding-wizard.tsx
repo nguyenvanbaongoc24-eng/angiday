@@ -32,15 +32,18 @@ import {
   type SegmentedOption,
 } from '../ui';
 import { AnchorPicker } from './anchor-picker';
+import { MealAnchorPicker } from './meal-anchor-picker';
 import {
   DEFAULT_SETTINGS_BUNDLE,
   LOCATION_CONSENT_PLACEHOLDER,
+  SettingsApiError,
   type AnchorRecord,
   type LeadMinutes,
+  type MealAnchorMappings,
   type SettingsBundle,
   type SettingsRepository,
 } from './settings-contract';
-import { localSettingsRepository } from './settings-repository';
+import { settingsRepository } from './settings-repository';
 
 const LEAD_OPTIONS: SegmentedOption<'15' | '30' | '45'>[] = [
   { value: '15', label: '15 phút' },
@@ -65,13 +68,15 @@ export interface OnboardingWizardProps {
 }
 
 export function OnboardingWizard({
-  repository = localSettingsRepository,
+  repository = settingsRepository,
 }: OnboardingWizardProps) {
   const router = useRouter();
   const [step, setStep] = React.useState<number>(1);
   const [bundle, setBundle] = React.useState<SettingsBundle>(
     DEFAULT_SETTINGS_BUNDLE,
   );
+  const [saving, setSaving] = React.useState(false);
+  const [saveError, setSaveError] = React.useState<string | null>(null);
   const toast = useToast();
 
   React.useEffect(() => {
@@ -89,16 +94,25 @@ export function OnboardingWizard({
     };
   }, [repository]);
 
-  const { settings, anchors } = bundle;
+  const { settings, anchors, mealAnchors } = bundle;
   const homeAnchor =
     anchors.find((a) => a.key === 'home') ?? DEFAULT_SETTINGS_BUNDLE.anchors[0]!;
   const workAnchor =
     anchors.find((a) => a.key === 'work') ?? DEFAULT_SETTINGS_BUNDLE.anchors[1]!;
 
   const updateAnchor = (next: AnchorRecord) => {
+    setSaveError(null);
     setBundle((prev) => ({
       ...prev,
       anchors: prev.anchors.map((a) => (a.key === next.key ? next : a)),
+    }));
+  };
+
+  const updateMealAnchors = (next: MealAnchorMappings) => {
+    setSaveError(null);
+    setBundle((prev) => ({
+      ...prev,
+      mealAnchors: next,
     }));
   };
 
@@ -118,6 +132,7 @@ export function OnboardingWizard({
   };
 
   const handleToggleConsent = (checked: boolean) => {
+    setSaveError(null);
     setBundle((prev) => ({
       settings: {
         ...prev.settings,
@@ -127,10 +142,13 @@ export function OnboardingWizard({
       anchors: checked
         ? prev.anchors
         : prev.anchors.map((a) => ({ ...a, lat: null, lng: null })),
+      mealAnchors: prev.mealAnchors,
     }));
   };
 
   const handleComplete = async () => {
+    setSaving(true);
+    setSaveError(null);
     try {
       const saved = await repository.saveAsync({
         ...bundle,
@@ -142,8 +160,23 @@ export function OnboardingWizard({
       setBundle(saved);
       toast.show('Đã lưu thiết lập ban đầu. Đang chuyển về trang chủ…', 'success');
       router.push('/');
-    } catch {
-      toast.show('Không thể lưu thiết lập lúc này. Vui lòng thử lại.', 'warn');
+    } catch (err) {
+      let msg = 'Không thể lưu thiết lập lúc này. Vui lòng thử lại.';
+      if (err instanceof SettingsApiError) {
+        if (err.status === 409 && err.code === 'settings_conflict') {
+          msg =
+            'Cần bật đồng ý lưu tọa độ vị trí và chọn điểm neo hợp lệ trước khi hoàn tất (lỗi 409).';
+        } else if (err.status === 409 && err.code === 'anchor_missing') {
+          msg =
+            'Thiếu điểm neo có tọa độ cho một hoặc nhiều bữa ăn. Vui lòng kiểm tra lại Bước 3 (lỗi 409).';
+        } else {
+          msg = err.message || msg;
+        }
+      }
+      setSaveError(msg);
+      toast.show(msg, 'warn');
+    } finally {
+      setSaving(false);
     }
   };
 
@@ -349,18 +382,25 @@ export function OnboardingWizard({
 
                   <AnchorPicker
                     anchor={homeAnchor}
-                    title="Nhà (bữa sáng & tối)"
-                    subtitle="Dùng để tìm quán gần nhà khi bạn bắt đầu và kết thúc ngày."
+                    title="Điểm neo: Nhà"
+                    subtitle="Đặt địa chỉ hoặc khu vực quanh nơi ở của bạn."
                     consentGranted={settings.locationConsentGranted}
                     onChange={updateAnchor}
                   />
 
                   <AnchorPicker
                     anchor={workAnchor}
-                    title="Công ty (bữa trưa)"
-                    subtitle="Dùng để tìm quán ăn trưa nhanh gần nơi làm việc."
+                    title="Điểm neo: Công ty"
+                    subtitle="Đặt địa chỉ hoặc khu vực quanh nơi làm việc / học tập."
                     consentGranted={settings.locationConsentGranted}
                     onChange={updateAnchor}
+                  />
+
+                  <MealAnchorPicker
+                    anchors={anchors}
+                    mappings={mealAnchors}
+                    consentGranted={settings.locationConsentGranted}
+                    onChange={updateMealAnchors}
                   />
 
                   <p className="text-[11px] text-muted">
@@ -433,6 +473,15 @@ export function OnboardingWizard({
                       </li>
                     </ul>
                   </div>
+                  {saveError ? (
+                    <div
+                      role="alert"
+                      data-testid="onboarding-save-error"
+                      className="rounded-xl border border-bad/40 bg-bad/10 px-4 py-3 text-xs font-medium text-bad"
+                    >
+                      {saveError}
+                    </div>
+                  ) : null}
                 </div>
               ) : null}
             </CardContent>
@@ -461,10 +510,11 @@ export function OnboardingWizard({
                 <Button
                   type="button"
                   variant="primary"
+                  disabled={saving}
                   onClick={handleComplete}
                 >
                   <Check className="h-4 w-4" aria-hidden="true" />
-                  Hoàn tất thiết lập
+                  {saving ? 'Đang lưu…' : 'Hoàn tất thiết lập'}
                 </Button>
               )}
             </CardFooter>
