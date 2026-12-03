@@ -51,9 +51,16 @@ const freePort = () => new Promise((resolve, reject) => {
   stage = 'initial'; let res = await get(); if (res.status !== 200) throw new Error('initial status'); const first = await res.json();
   if (!dishIds.includes(first.suggestion?.dish?.id) || first.weather.temperatureC !== 33) throw new Error('initial result');
   stage = 'shuffle'; res = await fetch(`${base}/api/suggestion/shuffle`, { method: 'POST', headers: { cookie, 'content-type': 'application/json' }, body: JSON.stringify({ meal: 'trua' }) });
-  if (res.status !== 200) throw new Error('shuffle status'); const shuffled = await res.json();
+  if (res.status !== 200) throw new Error('shuffle status'); let shuffled = await res.json();
   if (!shuffled.suggestion || shuffled.suggestion.dish.id === first.suggestion.dish.id) throw new Error('unchanged dish');
+  const selectionRows = check(await admin.from('suggestions').select('id').eq('user_id', userId).eq('meal', 'trua'));
+  if (selectionRows.length !== 1) throw new Error('selection uniqueness');
+  check(await admin.from('suggestions').update({ sent_at: '2026-12-03T04:30:00Z', notify_at: '2026-12-03T04:30:00Z' }).eq('id', selectionRows[0].id));
   stage = 'reload'; res = await get(); if (res.status !== 200 || (await res.json()).suggestion?.dish.id !== shuffled.suggestion.dish.id) throw new Error('selection did not persist');
+  res = await fetch(`${base}/api/suggestion/shuffle`, { method: 'POST', headers: { cookie, 'content-type': 'application/json' }, body: JSON.stringify({ meal: 'trua' }) });
+  if (res.status !== 200) throw new Error('second shuffle status'); shuffled = await res.json();
+  const afterSecondShuffle = check(await admin.from('suggestions').select('id,sent_at,notify_at').eq('user_id', userId).eq('meal', 'trua'));
+  if (afterSecondShuffle.length !== 1 || !afterSecondShuffle[0].sent_at || !afterSecondShuffle[0].notify_at) throw new Error('duplicate selection or lost delivery state');
   stage = 'timing'; const samples = [];
   for (let i = 0; i < 10; i++) { const t = performance.now(); res = await get(); await res.arrayBuffer(); samples.push(performance.now() - t); if (res.status !== 200) throw new Error('timing status'); }
   stage = 'history'; res = await fetch(`${base}/api/history`, { method: 'POST', headers: { cookie, 'content-type': 'application/json' }, body: JSON.stringify({ dishId: shuffled.suggestion.dish.id }) });

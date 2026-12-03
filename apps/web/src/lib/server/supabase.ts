@@ -56,7 +56,7 @@ export function repository(session: Session): SuggestionRepository {
     },
     async save(userId, meal, day, selection) {
       if (userId !== session.id) throw new Error('Invalid user');
-      const { error } = await createServiceClient().from('suggestions').insert({ user_id: session.id, meal, local_date: day, dish_id: selection.dishId, restaurant_id: selection.restaurantId, seed: selection.seed });
+      const { error } = await createServiceClient().from('suggestions').upsert({ user_id: session.id, meal, local_date: day, dish_id: selection.dishId, restaurant_id: selection.restaurantId, seed: selection.seed }, { onConflict: 'user_id,meal,local_date', defaultToNull: false });
       if (error) throw new Error('Unable to save suggestion');
     },
   };
