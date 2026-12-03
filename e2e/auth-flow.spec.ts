@@ -11,7 +11,13 @@ test.describe('A4.4 Auth UI & Delete Account connected to C2.1', () => {
 
     const consoleErrors: string[] = [];
     page.on('console', (msg) => {
-      if (msg.type() === 'error') consoleErrors.push(msg.text());
+      if (msg.type() === 'error') {
+        const text = msg.text();
+        // Ignore expected Chromium network log for our mocked 403 reauth_required test case
+        if (!text.includes('status of 403 (Forbidden)')) {
+          consoleErrors.push(text);
+        }
+      }
     });
     page.on('pageerror', (err) => consoleErrors.push(err.message));
 
@@ -50,12 +56,23 @@ test.describe('A4.4 Auth UI & Delete Account connected to C2.1', () => {
     await expect(page.getByTestId('magic-link-sent')).toBeVisible();
     expect(magicLinkCalled).toBe(true);
 
-    // 4. Authenticated session allows /settings and calls live DELETE /api/account
+    // 4. Authenticated session allows /settings; 403 reauth_required prompts re-login, then 200 confirms deletion
     await setMockSupabaseSession(context);
-    let deleteCalled = false;
+    let deleteAttempts = 0;
     await page.route('**/api/account', async (route) => {
       if (route.request().method() === 'DELETE') {
-        deleteCalled = true;
+        deleteAttempts += 1;
+        if (deleteAttempts === 1) {
+          await route.fulfill({
+            status: 403,
+            contentType: 'application/json',
+            body: JSON.stringify({
+              code: 'reauth_required',
+              error: 'Phiên đăng nhập đã quá 15 phút. Vui lòng đăng nhập lại.',
+            }),
+          });
+          return;
+        }
         await route.fulfill({
           status: 200,
           contentType: 'application/json',
@@ -69,8 +86,15 @@ test.describe('A4.4 Auth UI & Delete Account connected to C2.1', () => {
     await page.goto('/settings#delete-account', { waitUntil: 'networkidle' });
     await page.getByPlaceholder('Nhập XOA').fill('XOA');
     await page.getByRole('button', { name: 'Xóa vĩnh viễn tài khoản' }).click();
+    await expect(page.getByTestId('reauth-required-banner')).toBeVisible();
+    await expect(
+      page.getByRole('link', { name: 'Đăng nhập lại để tiếp tục' }),
+    ).toHaveAttribute('href', '/login?next=%2Fsettings%23delete-account');
+
+    // Retry after reauth -> 200 confirmed
+    await page.getByRole('button', { name: 'Xóa vĩnh viễn tài khoản' }).click();
     await expect(page.getByTestId('delete-account-confirmed')).toBeVisible();
-    expect(deleteCalled).toBe(true);
+    expect(deleteAttempts).toBe(2);
 
     expect(consoleErrors).toEqual([]);
   });

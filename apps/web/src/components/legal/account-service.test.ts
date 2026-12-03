@@ -34,6 +34,27 @@ describe('accountService.deleteAccount (A4.4 connected to C2.1)', () => {
     });
   });
 
+  it('flags reauthRequired on 403 with code reauth_required (Issue #21)', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          code: 'reauth_required',
+          error: 'Vui lòng đăng nhập lại trong vòng 15 phút để xóa tài khoản.',
+        }),
+        { status: 403, headers: { 'Content-Type': 'application/json' } },
+      ),
+    );
+    const service = createAccountService(fetchMock);
+
+    const result = await service.deleteAccount();
+    expect(result).toEqual({
+      ok: false,
+      reauthRequired: true,
+      errorMessage:
+        'Vui lòng đăng nhập lại trong vòng 15 phút để xóa tài khoản.',
+    });
+  });
+
   it('surfaces 503 server error without swallowing failures', async () => {
     const fetchMock = vi.fn().mockResolvedValue(
       new Response(

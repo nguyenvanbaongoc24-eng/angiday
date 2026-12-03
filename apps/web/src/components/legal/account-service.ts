@@ -3,6 +3,7 @@ import { localSettingsRepository } from '../settings/settings-repository';
 
 export interface DeleteAccountResult {
   ok: boolean;
+  reauthRequired?: boolean;
   errorMessage?: string;
 }
 
@@ -10,19 +11,24 @@ export interface AccountService {
   deleteAccount(): Promise<DeleteAccountResult>;
 }
 
-async function readErrorMessage(
+async function readErrorPayload(
   res: Response,
-  fallback: string,
-): Promise<string> {
+): Promise<{ error?: string; code?: string }> {
   try {
-    const data = (await res.json()) as { error?: unknown };
-    if (typeof data.error === 'string' && data.error.trim().length > 0) {
-      return data.error;
-    }
+    const data = (await res.json()) as { error?: unknown; code?: unknown };
+    return {
+      error:
+        typeof data.error === 'string' && data.error.trim().length > 0
+          ? data.error
+          : undefined,
+      code:
+        typeof data.code === 'string' && data.code.trim().length > 0
+          ? data.code
+          : undefined,
+    };
   } catch {
-    // Non-JSON error body; fall through to default message.
+    return {};
   }
-  return fallback;
 }
 
 function clearLocalUserState(): void {
@@ -39,6 +45,7 @@ function clearLocalUserState(): void {
 
 /**
  * Calls the live C2.1 account deletion endpoint (`DELETE /api/account`).
+ * Handles `403` with `code: 'reauth_required'` when the session is older than 15 minutes.
  */
 export function createAccountService(
   fetchImpl: typeof fetch = fetch,
@@ -57,19 +64,32 @@ export function createAccountService(
           return { ok: true };
         }
 
-        if (res.status === 401) {
-          const msg = await readErrorMessage(
-            res,
-            'Vui lòng đăng nhập trước khi xóa tài khoản.',
-          );
-          return { ok: false, errorMessage: msg };
+        const payload = await readErrorPayload(res);
+
+        if (res.status === 403 && payload.code === 'reauth_required') {
+          return {
+            ok: false,
+            reauthRequired: true,
+            errorMessage:
+              payload.error ??
+              'Phiên đăng nhập đã quá 15 phút. Vui lòng đăng nhập lại trước khi xóa tài khoản.',
+          };
         }
 
-        const msg = await readErrorMessage(
-          res,
-          `Không thể xóa tài khoản (mã ${res.status}). Vui lòng thử lại sau.`,
-        );
-        return { ok: false, errorMessage: msg };
+        if (res.status === 401) {
+          return {
+            ok: false,
+            errorMessage:
+              payload.error ?? 'Vui lòng đăng nhập trước khi xóa tài khoản.',
+          };
+        }
+
+        return {
+          ok: false,
+          errorMessage:
+            payload.error ??
+            `Không thể xóa tài khoản (mã ${res.status}). Vui lòng thử lại sau.`,
+        };
       } catch {
         return {
           ok: false,
