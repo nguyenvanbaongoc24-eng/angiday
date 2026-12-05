@@ -100,7 +100,7 @@ limit 14;
 
 ### 2.5. Lịch sử chạy `pg_cron`, Structured Logs & lượt gọi Edge Function
 
-*(Lưu ý: Vì mục 3 dọn `cron.job_run_details` cũ hơn 14 ngày, hãy dùng **Supabase Dashboard → Edge Functions → Usage** làm nguồn chính cho tổng lượt gọi 30 ngày so với ngưỡng 350.000/500.000; log JSON có cấu trúc `{event, claimed, processed}` xem trực tiếp tại **Edge Functions → scheduler → Logs**. Tỷ lệ mở thông báo đẩy `push open rate` hiện chưa lưu cột `opened_at` để tối giản dữ liệu và bảo vệ quyền riêng tư — có thể bổ sung sau nếu cần.)*
+*(Lưu ý: Vì mục 3 dọn `cron.job_run_details` cũ hơn 14 ngày, hãy dùng **Supabase Dashboard → Edge Functions → Usage** làm nguồn chính cho tổng lượt gọi 30 ngày so với ngưỡng 350.000/500.000; log JSON có cấu trúc `{event, claimed, processed}` xem trực tiếp tại **Edge Functions → scheduler → Logs**.)*
 
 ```sql
 -- Số lượt pg_cron gọi Edge Function trong kỳ lưu giữ gần nhất
@@ -114,6 +114,66 @@ select
   end as status
 from cron.job_run_details
 where start_time >= now() - interval '30 days';
+```
+
+### 2.6. Chỉ số thành công Beta (theo `docs/MASTER_PLAN.md` mục 10)
+
+Chỉ lưu hai dấu thời gian tối thiểu trên `public.suggestions` (`opened_at` khi mở `/s/{id}` và `directions_clicked_at` khi bấm chỉ đường) — không lưu thêm dữ liệu cá nhân và không dùng công cụ phân tích bên ngoài.
+
+```sql
+-- 1) Tỷ lệ mở thông báo, tỷ lệ bấm chỉ đường, và tỷ lệ gửi đúng giờ (±5 phút) trong 14 ngày gần nhất
+-- Mục tiêu MASTER_PLAN mục 10:
+--   - Mở xem hoặc bấm chỉ đường: >= 50%
+--   - Gửi trong ±5 phút so với giờ hẹn (notify_at): >= 95%
+select
+  count(*) as sent_total,
+  count(*) filter (where opened_at is not null) as opened_count,
+  round(100.0 * count(*) filter (where opened_at is not null) / nullif(count(*), 0), 1) as open_rate_pct,
+  count(*) filter (where directions_clicked_at is not null) as directions_count,
+  round(100.0 * count(*) filter (where directions_clicked_at is not null) / nullif(count(*), 0), 1) as directions_rate_pct,
+  round(
+    100.0 * count(*) filter (where opened_at is not null or directions_clicked_at is not null)
+    / nullif(count(*), 0),
+    1
+  ) as engaged_rate_pct,
+  round(
+    100.0 * count(*) filter (
+      where sent_at is not null
+        and notify_at is not null
+        and abs(extract(epoch from (sent_at - notify_at))) <= 300
+    ) / nullif(count(*) filter (where sent_at is not null and notify_at is not null), 0),
+    1
+  ) as on_time_5m_pct
+from public.suggestions
+where delivery_status = 'sent'
+  and notify_at >= now() - interval '14 days';
+
+-- 2) Tỷ lệ giữ chân tuần thứ 2 (mục tiêu >= 60% người dùng đã đăng ký mở >= 3 lần/tuần ở ngày 7..13)
+with cohort as (
+  select
+    p.user_id,
+    count(s.id) filter (
+      where s.opened_at >= p.created_at + interval '7 days'
+        and s.opened_at < p.created_at + interval '14 days'
+    ) as week2_opens
+  from public.profiles p
+  left join public.suggestions s on s.user_id = p.user_id
+  where p.created_at <= now() - interval '14 days'
+  group by p.user_id
+)
+select
+  count(*) as eligible_users,
+  count(*) filter (where week2_opens >= 3) as retained_users,
+  round(100.0 * count(*) filter (where week2_opens >= 3) / nullif(count(*), 0), 1) as week2_retention_pct
+from cohort;
+
+-- 3) Tỷ lệ phản hồi 👎 trong 14 ngày gần nhất (mục tiêu < 20%)
+select
+  count(*) as total_feedback,
+  count(*) filter (where positive = false) as thumbs_down,
+  round(100.0 * count(*) filter (where positive = false) / nullif(count(*), 0), 1) as thumbs_down_pct
+from public.feedback
+where created_at >= now() - interval '14 days';
 ```
 
 ---
