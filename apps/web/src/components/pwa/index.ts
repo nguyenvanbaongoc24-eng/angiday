@@ -9,6 +9,18 @@ export {
   type NotificationPermissionCardProps,
 } from './notification-permission-card';
 export {
+  createPushSubscriptionService,
+  defaultPushSubscriptionService,
+  serializePushSubscription,
+  urlBase64ToUint8Array,
+  type BrowserPushAdapter,
+  type PushErrorCode,
+  type PushSubscriptionLike,
+  type PushSubscriptionPayload,
+  type PushSubscriptionService,
+  type PushSyncResult,
+} from './push-subscription-service';
+export {
   detectPwaEnvironment,
   parseIosVersion,
   readBrowserPwaEnv,
