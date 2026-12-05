@@ -62,8 +62,18 @@ node scripts/osm-candidates.mjs --bbox=10.76,106.68,10.79,106.71 --out=data/cand
 ```
 Script xuất file CSV ứng viên chỉ có `name`, `district`, `address`, `lat`, `lng`, `source_notes=OSM Overpass`. Các cột `angiday_rating`, `review_note`, `verified_at`, `verified_by`, `dish_ids`, `price_range` được để **TRỐNG** để con người duyệt và điền.
 
-### Bước 2: Duyệt quán & lưu vào `data/restaurants.csv`
-Sao chép `data/restaurants.template.csv` thành `data/restaurants.csv`, điền các quán đã xác minh (đặt `is_placeholder=false`).
+### Bước 2: Duyệt quán & lưu vào `data/restaurants.csv` (Quy trình 5 phút/quán — M8)
+Sao chép `data/restaurants.template.csv` thành `data/restaurants.csv`. Mỗi quán thật mất khoảng **5 phút** để nhập tay (mục tiêu đợt đầu: **80 quán**):
+
+1. **Phút 1 — Chọn quán:** Lấy 1 quán từ danh sách ứng viên OSM (`data/candidates.csv`) hoặc quán quen tại TP.HCM đã ăn thử / xác nhận còn mở cửa.
+2. **Phút 2 — Xác minh vị trí:** Lấy tọa độ từ OpenStreetMap hoặc GPS điện thoại tại quán (**tối thiểu 5 chữ số thập phân**, nằm trong khung TP.HCM `10.3–11.2`, `106.3–107.1`). Điền `slug`, `name`, `district`, `address`, `lat`, `lng`, `source_notes`.
+3. **Phút 3 — Tự đánh giá (KHÔNG sao chép):** Chủ sản phẩm tự chấm `angiday_rating` (`1.0–5.0`), tự viết `review_note` (1–2 câu ngắn), chọn `dish_ids` khớp `data/dishes.seed.json` và `price_range`. **Tuyệt đối không sao chép sao, số lượng review hay giờ mở cửa từ Google Maps/Foody/ShopeeFood và không gọi Google Places.**
+4. **Phút 4 — Đánh dấu xác minh:** Điền `verified_at` (`YYYY-MM-DD` hôm nay), `verified_by`, và đặt `is_placeholder=false`.
+5. **Phút 5 — Kiểm tra tiến độ `x/80` & rà lỗi ngay:**
+   ```bash
+   pnpm data:next
+   ```
+   Lệnh `pnpm data:next` (chỉ đọc, không tự sửa file) sẽ in tiến độ `x/80` quán hoàn chỉnh, liệt kê từng dòng còn thiếu cột nào, cảnh báo tọa độ ngoài TP.HCM hoặc chưa đủ 5 chữ số thập phân, trùng tên/địa chỉ, và `verified_at` quá hạn 90 ngày.
 
 ### Bước 3: Kiểm tra chất lượng dữ liệu trước khi commit
 ```bash
