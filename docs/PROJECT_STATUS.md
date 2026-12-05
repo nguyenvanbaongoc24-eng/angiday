@@ -19,22 +19,30 @@ Cập nhật: **2026-12-05** · Toàn bộ mã nguồn vận hành trên **gói 
   - Nút 👍/👎 + API `/api/feedback` + pgTAP RLS.
   - Đo chỉ số beta tối giản (chỉ lưu dấu thời gian `opened_at` khi mở `/s/{id}` và `directions_clicked_at` khi bấm chỉ đường qua `POST /api/suggestion/event`, không thu thêm dữ liệu cá nhân, không dùng analytics bên ngoài), kèm truy vấn SQL cho cả 4 chỉ số mục 10 `MASTER_PLAN.md` trong [OPERATIONS.md](OPERATIONS.md) và 9 assertions pgTAP.
   - Bộ công cụ dữ liệu quán (`pnpm data:check`, `scripts/osm-candidates.mjs`, `pnpm data:sql` sinh SQL upsert idempotent theo `restaurants.slug`, và `pnpm data:sql --remove-placeholders` gỡ/ẩn an toàn quán minh họa với cột `is_hidden` được lọc ở cả engine, web API và scheduler + 6 assertions pgTAP).
+- **Bộ công cụ tự động hóa vận hành & bàn giao pháp lý (`D1–D6`, PR #49–#54):**
+  - [DEPLOY_RUNBOOK.md](DEPLOY_RUNBOOK.md): hướng dẫn từng bước `M1 → M7` có lệnh copy-paste, kết quả mong đợi, kiểm tra, quay lui và bảng xử lý 6 lỗi thường gặp (không chứa secret).
+  - `pnpm preflight`: kiểm tra trước deploy (tên biến môi trường không in secret, ghép cặp mật mã P-256 VAPID, thứ tự migration, Supabase CLI ≥ 2.0, `data:check`, rà soát `TODO(legal)` lọt ngoài vùng đánh dấu).
+  - `pnpm beta:invites -- add/reset`: sinh SQL offline mời/đặt lại email beta an toàn (chống SQL injection, loại trùng, không cần secret).
+  - `pnpm measure:delivery`: xuất SQL chỉ đọc từ [OPERATIONS.md](OPERATIONS.md) kèm mẫu bảng ghi M7 và hướng dẫn tính ngưỡng đạt ±5 phút (`≥ 95%`, tối thiểu 20 lượt gửi thật).
+  - `pnpm data:next`: theo dõi tiến độ `x/80` quán thật cho `M8`, liệt kê dòng thiếu cột/lỗi tọa độ/trùng lặp/quá hạn (chỉ đọc, không tự điền hay gọi Google Places) + quy trình 5 phút/quán trong [DATA_CURATION.md](DATA_CURATION.md).
+  - [DATA_INVENTORY.md](DATA_INVENTORY.md): bảng kiểm kê dữ liệu cá nhân thuần sự thật bàn giao cho người soạn pháp lý.
 - **Chất lượng, Bảo mật & Tài liệu (`A5.1`, `A5.2`, `C3.2`, `T5`):**
   - CI đầy đủ 3 job xanh (`checks`, `database` pgTAP, `e2e` Playwright + `axe-core` trên bản production).
   - Trang giới thiệu `/welcome` không thu thập dữ liệu.
   - Security headers (`CSP-Report-Only`, `X-Content-Type-Options`, `Referrer-Policy`, `Permissions-Policy`, `X-Frame-Options`) + `pnpm smoke:deployed <baseUrl>`.
-  - Tài liệu đầy đủ: [SETUP.md](SETUP.md), [HOSTING.md](HOSTING.md), [OPERATIONS.md](OPERATIONS.md), [FREE_TIER_BUDGET.md](FREE_TIER_BUDGET.md), [DATA_CURATION.md](DATA_CURATION.md), [QA-CHECKLIST.md](QA-CHECKLIST.md), [PUSH_DEVICE_CHECKLIST.md](PUSH_DEVICE_CHECKLIST.md).
+  - Tài liệu đầy đủ: [DEPLOY_RUNBOOK.md](DEPLOY_RUNBOOK.md), [SETUP.md](SETUP.md), [HOSTING.md](HOSTING.md), [OPERATIONS.md](OPERATIONS.md), [FREE_TIER_BUDGET.md](FREE_TIER_BUDGET.md), [DATA_CURATION.md](DATA_CURATION.md), [DATA_INVENTORY.md](DATA_INVENTORY.md), [QA-CHECKLIST.md](QA-CHECKLIST.md), [PUSH_DEVICE_CHECKLIST.md](PUSH_DEVICE_CHECKLIST.md).
 
 ---
 
 ## 2. Việc Chủ dự án cần làm tiếp theo
 
-1. **Thiết lập Cloud & Secret theo đúng thứ tự trong [SETUP.md](SETUP.md) (Bước 1 → Bước 10):**
-   - Tạo Supabase Cloud Free → `supabase db push` → sinh VAPID → cấu hình Google OAuth → **bật Auth Hook `before_user_created_beta_guard` trên Dashboard (Bước 4)** và thêm email được mời vào `public.beta_invites` → đặt 4 Edge Secrets & 2 Vault Secrets → `build:edge` & deploy Edge Function `scheduler` → bật `pg_cron`.
+1. **Thiết lập Cloud & Secret theo đúng thứ tự `M1 → M7` trong [DEPLOY_RUNBOOK.md](DEPLOY_RUNBOOK.md) (và [SETUP.md](SETUP.md)):**
+   - Chạy `pnpm preflight` trước khi deploy để xác nhận đủ biến, khớp cặp VAPID, thứ tự migration và `data:check`.
+   - Tạo Supabase Cloud Free → `supabase db push` → sinh VAPID → cấu hình Google OAuth → **bật Auth Hook `before_user_created_beta_guard` trên Dashboard** và sinh SQL mời bằng `pnpm beta:invites -- add ...` → đặt 4 Edge Secrets & 2 Vault Secrets → `build:edge` & deploy Edge Function `scheduler` → bật `pg_cron`.
    - Host web Next.js lên **Vercel Hobby** (xem [HOSTING.md](HOSTING.md)) → chạy `pnpm smoke:deployed https://<domain>`.
-2. **Nạp danh sách quán thật & gỡ quán minh họa:** Điền `data/restaurants.csv` (đặt `is_placeholder=false`) → `pnpm data:check` → `pnpm data:sql` → dán vào Supabase SQL Editor; sau đó chạy `pnpm data:sql --remove-placeholders` để gỡ/ẩn an toàn các quán minh họa.
-3. **Kiểm thử trên thiết bị thật:** Chạy [QA-CHECKLIST.md](QA-CHECKLIST.md) (kể cả mục 7 kiểm tra giới hạn beta theo email) và [PUSH_DEVICE_CHECKLIST.md](PUSH_DEVICE_CHECKLIST.md) (Android Chrome + iOS 16.4+ PWA) và theo dõi ≥ 20 lượt gửi thật trên staging.
-4. **Hoàn thiện văn bản pháp lý:** Thay thế toàn bộ `[TODO(legal)]` ở `/privacy`, `/terms`, và hộp đồng ý tọa độ theo Nghị định 13/2023/NĐ-CP.
+2. **Kiểm thử thực địa M7 trên thiết bị thật:** Chạy [QA-CHECKLIST.md](QA-CHECKLIST.md), [PUSH_DEVICE_CHECKLIST.md](PUSH_DEVICE_CHECKLIST.md), và `pnpm measure:delivery` để ghi nhận ≥ 20 lượt gửi thật (Android Chrome + iOS 16.4+ PWA) và đối chiếu ngưỡng ±5 phút (`≥ 95%`).
+3. **Nạp danh sách quán thật (M8) & gỡ quán minh họa:** Nhập `data/restaurants.csv` theo quy trình 5 phút/quán trong [DATA_CURATION.md](DATA_CURATION.md), theo dõi tiến độ `x/80` qua `pnpm data:next` → `pnpm data:check` → `pnpm data:sql` → dán vào Supabase SQL Editor; sau đó chạy `pnpm data:sql --remove-placeholders`.
+4. **Hoàn thiện văn bản pháp lý:** Giao [DATA_INVENTORY.md](DATA_INVENTORY.md) cho người soạn pháp lý để thay thế toàn bộ `[TODO(legal)]` ở `/privacy`, `/terms`, và hộp đồng ý tọa độ theo Nghị định 13/2023/NĐ-CP (kiểm tra lại bằng `pnpm preflight --strict-legal` trước khi mở công khai).
 
 ---
 
