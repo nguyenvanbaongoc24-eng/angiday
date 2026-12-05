@@ -1,4 +1,4 @@
-import { evaluate, getLunarDay, pick, reasonsFor, shuffle } from '@angiday/engine';
+import { evaluate, getLunarDay, pick, reasonsFor, shuffle, suggestionSeed } from '@angiday/engine';
 import type { Context, Dish, Meal } from '@angiday/engine';
 import type { WeatherResult } from './weather';
 
@@ -8,6 +8,7 @@ interface Selection { dishId: string; restaurantId: string; seed: number }
 export interface SuggestionData {
   anchor: { name: string; lat: number; lng: number } | null;
   settings: Context['settings']; history: Context['history']; dishes: DishData[];
+  blacklistRestaurantIds?: string[];
   restaurants: RestaurantData[]; links: { dishId: string; restaurantId: string }[]; selection: Selection | null;
 }
 export interface SuggestionRepository {
@@ -17,18 +18,17 @@ export interface SuggestionRepository {
 interface Options { repository: SuggestionRepository; weather: { get(lat: number, lng: number): Promise<WeatherResult> }; now?: () => Date }
 export class SuggestionError extends Error { constructor(public code: string) { super(code); } }
 function localDay(date: Date): string { return new Date(date.getTime() + 7 * 3_600_000).toISOString().slice(0, 10); }
-function seedFor(input: string): number { let h = 2166136261; for (let i = 0; i < input.length; i++) h = Math.imul(h ^ input.charCodeAt(i), 16777619); return h >>> 0; }
 function distance(lat1: number, lng1: number, lat2: number, lng2: number): number {
   const toRad = Math.PI / 180, dLat = (lat2 - lat1) * toRad, dLng = (lng2 - lng1) * toRad;
   const a = Math.sin(dLat / 2) ** 2 + Math.cos(lat1 * toRad) * Math.cos(lat2 * toRad) * Math.sin(dLng / 2) ** 2;
   return Math.round(12_742_000 * Math.asin(Math.sqrt(Math.min(1, a))));
 }
 export function createSuggestionService({ repository, weather, now = () => new Date() }: Options) {
-  async function generate(userId: string, meal: Meal, change: boolean) {
-    const time = now(), day = localDay(time), data = await repository.load(userId, meal, day);
+  async function generate(userId: string, meal: Meal, change: boolean, targetDay?: string) {
+    const time = now(), day = targetDay ?? localDay(time), data = await repository.load(userId, meal, day);
     if (!data.anchor) throw new SuggestionError('anchor_missing');
-    const anchor = data.anchor, forecast = await weather.get(anchor.lat, anchor.lng), lunar = getLunarDay(time);
-    const available = data.restaurants.filter(r => (r.verified || r.isPlaceholder) && r.rating >= data.settings.minRating && r.reviewCount !== null && r.reviewCount >= data.settings.minReviews);
+    const anchor = data.anchor, forecast = await weather.get(anchor.lat, anchor.lng), lunar = getLunarDay(targetDay ? new Date(`${targetDay}T12:00:00+07:00`) : time);
+    const available = data.restaurants.filter(r => !(data.blacklistRestaurantIds ?? []).includes(r.id) && (r.verified || r.isPlaceholder) && r.rating >= data.settings.minRating && r.reviewCount !== null && r.reviewCount >= data.settings.minReviews);
     const chosenRestaurants = new Map<string, RestaurantData>();
     const dishes: Dish[] = [];
     for (const dish of data.dishes) {
@@ -37,10 +37,10 @@ export function createSuggestionService({ repository, weather, now = () => new D
       candidates.sort((a, b) => Number(a.isPlaceholder) - Number(b.isPlaceholder) || (knownDistance(a) ?? Infinity) - (knownDistance(b) ?? Infinity) || a.id.localeCompare(b.id));
       const r = candidates[0]; if (!r) continue;
       chosenRestaurants.set(dish.id, r);
-      dishes.push({ ...dish, restaurant: { name: r.name, rating: r.rating, reviewCount: r.reviewCount, distanceM: knownDistance(r) } });
+      dishes.push({ ...dish, restaurant: { id: r.id, name: r.name, rating: r.rating, reviewCount: r.reviewCount, distanceM: knownDistance(r) } });
     }
-    const ctx: Context = { dishes, meal, weather: forecast.weather, temperatureC: forecast.temperature, lunar: lunar.day === 1 ? 'mung1' : lunar.day === 15 ? 'ram' : 'thuong', settings: data.settings, history: data.history, anchors: { home: anchor.name, work: anchor.name } };
-    const defaultSeed = seedFor(`${userId}:${day}:${meal}`);
+    const ctx: Context = { dishes, meal, weather: forecast.weather, temperatureC: forecast.temperature, lunar: lunar.day === 1 ? 'mung1' : lunar.day === 15 ? 'ram' : 'thuong', settings: data.settings, history: data.history, anchors: { home: anchor.name, work: anchor.name }, blacklistRestaurantIds: data.blacklistRestaurantIds };
+    const defaultSeed = suggestionSeed(userId, day, meal);
     const eligible = evaluate(ctx).filter(x => !x.drop);
     const existing = data.selection && eligible.find(x => x.d.id === data.selection!.dishId && chosenRestaurants.get(x.d.id)?.id === data.selection!.restaurantId);
     let current = existing || pick(ctx, defaultSeed).sel;
@@ -54,5 +54,5 @@ export function createSuggestionService({ repository, weather, now = () => new D
     const directions = !restaurant.isPlaceholder && restaurant.lat !== null && restaurant.lng !== null ? { google: `https://www.google.com/maps/dir/?api=1&destination=${restaurant.lat},${restaurant.lng}`, apple: `https://maps.apple.com/?daddr=${restaurant.lat},${restaurant.lng}` } : null;
     return { suggestion: { dish: { id: current.d.id, name: current.d.name }, restaurant: { id: restaurant.id, name: restaurant.isPlaceholder ? `Quán minh họa: ${restaurant.name}` : restaurant.name, rating: restaurant.rating, reviewCount: restaurant.reviewCount, distanceM: current.d.restaurant.distanceM, is_placeholder: restaurant.isPlaceholder }, reasons: reasonsFor(current, ctx), directions, maps: directions }, weather: { category: forecast.weather, temperatureC: forecast.temperature, fallback: forecast.fallback } };
   }
-  return { get: (userId: string, meal: Meal) => generate(userId, meal, false), shuffle: (userId: string, meal: Meal) => generate(userId, meal, true) };
+  return { get: (userId: string, meal: Meal) => generate(userId, meal, false), getForDate: (userId: string, meal: Meal, day: string) => generate(userId, meal, false, day), shuffle: (userId: string, meal: Meal) => generate(userId, meal, true) };
 }

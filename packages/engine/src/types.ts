@@ -9,6 +9,8 @@ export interface Context {
   dishes: Dish[]; meal: Meal; weather: Weather; lunar: Lunar;
   /** Undefined preserves prototype copy; null means actual temperature is unavailable. */
   temperatureC?: number | null;
+  /** Restaurant IDs excluded after repeated negative feedback. */
+  blacklistRestaurantIds?: readonly string[];
   settings: { avoid: AvoidTag[]; window: 7 | 30; minRating: number; minReviews: number; blockedRestaurants?: string[] };
   history: { id: string; ago: number }[]; anchors: { home?: string; work?: string };
 }

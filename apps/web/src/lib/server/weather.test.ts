@@ -1,6 +1,20 @@
 import { describe, expect, it, vi } from 'vitest';
 import { createWeatherService } from './weather';
 
+describe('weather quota', () => {
+  it('uses the fallback without fetching when the global budget is exhausted', async () => {
+    const fetcher = vi.fn(), reserve = vi.fn().mockResolvedValue(false);
+    const weather = createWeatherService({ fetcher, reserve });
+    expect(await weather.get(10, 106)).toEqual({ weather: 'mat', temperature: null, fallback: true });
+    expect(reserve).toHaveBeenCalledWith(1); expect(fetcher).not.toHaveBeenCalled();
+  });
+  it('fails closed when the budget store is unavailable', async () => {
+    const fetcher = vi.fn(), reserve = vi.fn().mockRejectedValue(new Error('unavailable'));
+    const weather = createWeatherService({ fetcher, reserve });
+    expect((await weather.get(10, 106)).fallback).toBe(true); expect(fetcher).not.toHaveBeenCalled();
+  });
+});
+
 const response = (code: number, temperature: number) => new Response(JSON.stringify({ current: { weather_code: code, temperature_2m: temperature } }), { status: 200 });
 
 describe('Open-Meteo weather service', () => {

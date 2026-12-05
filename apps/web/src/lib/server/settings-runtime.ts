@@ -10,11 +10,11 @@ async function handlers() {
       const { data: row, error } = await client.from('user_settings').select('*').eq('user_id', userId).maybeSingle();
       if (error) throw new Error('Settings unavailable');
       if (!row) return null;
-      return { avoid: row.avoid_tags, mealTimes: row.meal_times, leadMinutes: row.lead_minutes, repeatWindowDays: row.repeat_window, minRating: Number(row.min_rating), locationConsentGranted: row.location_consent_granted, locationConsentUpdatedAt: row.location_consent_updated_at, onboardingCompleted: row.onboarding_completed, themePrefs: { themeId: row.theme, layout: row.theme_layout, blurPx: row.theme_blur, radiusPx: row.theme_radius } } as Settings;
+      return { avoid: row.avoid_tags, mealTimes: row.meal_times, leadMinutes: row.lead_minutes, repeatWindowDays: row.repeat_window, minRating: Number(row.min_rating), locationConsentGranted: row.location_consent_granted, locationConsentUpdatedAt: row.location_consent_updated_at, onboardingCompleted: row.onboarding_completed, quietMode: row.quiet_mode, themePrefs: { themeId: row.theme, layout: row.theme_layout, blurPx: row.theme_blur, radiusPx: row.theme_radius } } as Settings;
     },
     async saveSettings(userId, settings) {
       const prefs = settings.themePrefs;
-      const row = { user_id: userId, avoid_tags: settings.avoid, meal_times: settings.mealTimes, lead_minutes: settings.leadMinutes, repeat_window: settings.repeatWindowDays, min_rating: settings.minRating, location_consent_granted: settings.locationConsentGranted, onboarding_completed: settings.onboardingCompleted, ...(prefs ? { theme: prefs.themeId, theme_layout: prefs.layout, theme_blur: prefs.blurPx, theme_radius: prefs.radiusPx } : {}) };
+      const row = { user_id: userId, avoid_tags: settings.avoid, meal_times: settings.mealTimes, lead_minutes: settings.leadMinutes, repeat_window: settings.repeatWindowDays, min_rating: settings.minRating, location_consent_granted: settings.locationConsentGranted, onboarding_completed: settings.onboardingCompleted, ...(settings.quietMode === undefined ? {} : { quiet_mode: settings.quietMode }), ...(prefs ? { theme: prefs.themeId, theme_layout: prefs.layout, theme_blur: prefs.blurPx, theme_radius: prefs.radiusPx } : {}) };
       const { error } = await client.from('user_settings').upsert(row, { onConflict: 'user_id' });
       if (error) throw new Error('Settings unavailable');
     },
