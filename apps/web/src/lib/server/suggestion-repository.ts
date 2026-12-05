@@ -8,7 +8,7 @@ export interface Session { id: string; client: SupabaseClient }
 interface SettingsRow { avoid_tags: AvoidTag[]; repeat_window: 7 | 30; min_rating: number; min_reviews: number; location_consent_granted: boolean }
 interface AnchorRow { id: string; name: string; lat: number | null; lng: number | null }
 interface DishRow { id: string; name: string; meals: Meal[]; temp: DishTemperature; is_veg: boolean; avoid_tags: AvoidTag[] }
-interface RestaurantRow { id: string; name: string; rating: number; review_count: number | null; lat: number | null; lng: number | null; verified_at: string | null; is_placeholder: boolean }
+interface RestaurantRow { id: string; name: string; rating: number; review_count: number | null; lat: number | null; lng: number | null; verified_at: string | null; is_placeholder: boolean; is_hidden?: boolean }
 interface LinkRow { dish_id: string; restaurant_id: string }
 interface HistoryRow { dish_id: string; eaten_at: string }
 interface SelectionRow { dish_id: string; restaurant_id: string; seed: number }
@@ -27,7 +27,7 @@ export function suggestionRepository(session: Session, serviceClient: () => Supa
         client.from('meal_anchors').select('anchor_id').eq('user_id', userId).eq('meal', meal).maybeSingle(),
         fetchAllPages((from, to) => client.from('anchors').select('id,name,lat,lng').eq('user_id', userId).order('id').range(from, to)),
         fetchAllPages((from, to) => client.from('dishes').select('id,name,meals,temp,is_veg,avoid_tags').order('id').range(from, to)),
-        fetchAllPages((from, to) => client.from('restaurants').select('id,name,rating,review_count,lat,lng,verified_at,is_placeholder').order('id').range(from, to)),
+        fetchAllPages((from, to) => client.from('restaurants').select('id,name,rating,review_count,lat,lng,verified_at,is_placeholder,is_hidden').eq('is_hidden', false).order('id').range(from, to)),
         fetchAllPages((from, to) => client.from('dish_restaurants').select('dish_id,restaurant_id').order('dish_id').order('restaurant_id').range(from, to)),
         fetchAllPages((from, to) => client.from('eat_history').select('dish_id,eaten_at').eq('user_id', userId).gte('eaten_at', start).order('eaten_at', { ascending: false }).order('id', { ascending: false }).range(from, to)),
         client.from('suggestions').select('dish_id,restaurant_id,seed').eq('user_id', userId).eq('meal', meal).eq('local_date', day).not('seed', 'is', null).order('created_at', { ascending: false }).order('id', { ascending: false }).limit(1).maybeSingle(),
@@ -43,7 +43,7 @@ export function suggestionRepository(session: Session, serviceClient: () => Supa
         settings: { avoid: settingsRow?.avoid_tags ?? [], window: settingsRow?.repeat_window ?? 7, minRating: Number(settingsRow?.min_rating ?? 4), minReviews: settingsRow?.min_reviews ?? DEFAULT_MIN_REVIEWS },
         blacklistRestaurantIds,
         dishes: (dishes as DishRow[]).map(d => ({ id: d.id, name: d.name, meals: d.meals, temp: d.temp, veg: d.is_veg, avoid: d.avoid_tags })),
-        restaurants: (restaurants as RestaurantRow[]).map(r => ({ id: r.id, name: r.name, rating: Number(r.rating), reviewCount: r.review_count, lat: r.lat === null ? null : Number(r.lat), lng: r.lng === null ? null : Number(r.lng), verified: !r.is_placeholder && !!r.verified_at, isPlaceholder: r.is_placeholder })),
+        restaurants: (restaurants as RestaurantRow[]).map(r => ({ id: r.id, name: r.name, rating: Number(r.rating), reviewCount: r.review_count, lat: r.lat === null ? null : Number(r.lat), lng: r.lng === null ? null : Number(r.lng), verified: !r.is_placeholder && !!r.verified_at, isPlaceholder: r.is_placeholder, isHidden: Boolean(r.is_hidden) })),
         links: (links as LinkRow[]).map(l => ({ dishId: l.dish_id, restaurantId: l.restaurant_id })),
         history: (history as HistoryRow[]).map(h => ({ id: h.dish_id, ago: agoDays(day, h.eaten_at) })).filter(h => h.ago >= 0),
         selection: selection ? { dishId: selection.dish_id, restaurantId: selection.restaurant_id, seed: selection.seed } : null,

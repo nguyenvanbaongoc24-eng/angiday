@@ -1,7 +1,11 @@
+import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { generateRestaurantsUpsertSql } from './restaurants-to-sql.mjs';
+import {
+  generateRemovePlaceholdersSql,
+  generateRestaurantsUpsertSql,
+} from './restaurants-to-sql.mjs';
 
 const SEED_PATH = path.resolve(process.cwd(), 'data/dishes.seed.json');
 const TEMPLATE_PATH = path.resolve(
@@ -59,5 +63,23 @@ describe('T3 restaurants-to-sql idempotent upsert generator', () => {
         new Date('2026-12-05T00:00:00Z'),
       ),
     ).toThrow(/CSV không hợp lệ/);
+  });
+
+  it('generates safe idempotent SQL for --remove-placeholders (hides referenced, deletes unreferenced)', () => {
+    const sql = generateRemovePlaceholdersSql();
+    expect(sql).toContain('begin;');
+    expect(sql).toContain('commit;');
+    expect(sql).toContain('set is_hidden = true');
+    expect(sql).toContain('where r.is_placeholder = true');
+    expect(sql).toContain('public.suggestions');
+    expect(sql).toContain('public.feedback');
+    expect(sql).toContain('delete from public.restaurants r');
+
+    const cliOut = execFileSync(
+      process.execPath,
+      [path.resolve(process.cwd(), 'scripts/restaurants-to-sql.mjs'), '--remove-placeholders', '--stdout'],
+      { encoding: 'utf8' },
+    );
+    expect(cliOut).toBe(sql);
   });
 });

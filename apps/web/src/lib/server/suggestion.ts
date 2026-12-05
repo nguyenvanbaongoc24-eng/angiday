@@ -3,7 +3,7 @@ import type { Context, Dish, Meal } from '@angiday/engine';
 import type { WeatherResult } from './weather';
 
 type DishData = Omit<Dish, 'restaurant'>;
-interface RestaurantData { id: string; name: string; rating: number; reviewCount: number | null; lat: number | null; lng: number | null; verified: boolean; isPlaceholder: boolean }
+interface RestaurantData { id: string; name: string; rating: number; reviewCount: number | null; lat: number | null; lng: number | null; verified: boolean; isPlaceholder: boolean; isHidden?: boolean }
 interface Selection { dishId: string; restaurantId: string; seed: number }
 export interface SuggestionData {
   anchor: { name: string; lat: number; lng: number } | null;
@@ -28,7 +28,7 @@ export function createSuggestionService({ repository, weather, now = () => new D
     const time = now(), day = targetDay ?? localDay(time), data = await repository.load(userId, meal, day);
     if (!data.anchor) throw new SuggestionError('anchor_missing');
     const anchor = data.anchor, forecast = await weather.get(anchor.lat, anchor.lng), lunar = getLunarDay(targetDay ? new Date(`${targetDay}T12:00:00+07:00`) : time);
-    const available = data.restaurants.filter(r => !(data.blacklistRestaurantIds ?? []).includes(r.id) && (r.verified || r.isPlaceholder) && r.rating >= data.settings.minRating && r.reviewCount !== null && r.reviewCount >= data.settings.minReviews);
+    const available = data.restaurants.filter(r => !r.isHidden && !(data.blacklistRestaurantIds ?? []).includes(r.id) && (r.verified || r.isPlaceholder) && r.rating >= data.settings.minRating && r.reviewCount !== null && r.reviewCount >= data.settings.minReviews);
     const chosenRestaurants = new Map<string, RestaurantData>();
     const dishes: Dish[] = [];
     for (const dish of data.dishes) {

@@ -146,7 +146,12 @@ limit 5;
    pnpm data:sql --in=data/restaurants.csv --out=data/restaurants.upsert.sql
    ```
 3. Mở **Supabase Dashboard → SQL Editor**, dán nội dung `data/restaurants.upsert.sql` và bấm **Run**.
-- **Kết quả mong đợi:** Transaction chạy thành công không lỗi; truy vấn `select slug, name, is_placeholder, verified_at from public.restaurants where slug is not null;` hiển thị đủ các quán thật; chạy lại lần 2 vẫn giữ đúng số lượng (idempotent).
+4. *(Sau khi quán thật đã nạp xong)* Sinh và chạy SQL gỡ quán minh họa an toàn:
+   ```bash
+   pnpm data:sql --remove-placeholders --out=data/remove-placeholders.sql
+   ```
+   Dán nội dung `data/remove-placeholders.sql` vào **Supabase Dashboard → SQL Editor** và bấm **Run** (xóa quán mẫu chưa dùng, ẩn các quán mẫu còn lịch sử `suggestions`/`feedback`).
+- **Kết quả mong đợi:** Transaction chạy thành công không lỗi; truy vấn `select slug, name, is_placeholder, is_hidden, verified_at from public.restaurants where is_hidden = false;` chỉ còn quán thật đã kiểm chứng; chạy lại lần 2 vẫn giữ đúng số lượng (idempotent).
 
 ---
 

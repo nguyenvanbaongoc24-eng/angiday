@@ -84,7 +84,19 @@ pnpm data:sql --template --stdout
 - Câu lệnh dùng `INSERT ... ON CONFLICT (slug) DO UPDATE` nên có thể dán chạy lại nhiều lần trong **Supabase Dashboard → SQL Editor** mà không tạo quán trùng.
 - **Không sửa `supabase/seed.sql`** (file đó chỉ dành cho database local & CI pgTAP).
 
-### Bước 5: Xuất sang cấu trúc JSON tương thích `dishes.seed.json` (tùy chọn)
+### Bước 5: Gỡ quán minh họa an toàn sau khi đã nạp quán thật
+Chỉ chạy **sau khi** Bước 4 đã nạp xong danh sách quán thật (`is_placeholder=false`):
+```bash
+pnpm data:sql --remove-placeholders --out=data/remove-placeholders.sql
+# Hoặc in trực tiếp ra màn hình để copy vào SQL Editor:
+pnpm data:sql --remove-placeholders --stdout
+```
+- Script chỉ tác động tới các bản ghi có `is_placeholder = true`:
+  - Quán minh họa **chưa bị tham chiếu** bởi `suggestions` hoặc `feedback` sẽ được xóa hẳn (tự động xóa liên kết `dish_restaurants`).
+  - Quán minh họa **đang được tham chiếu** bởi `suggestions` hoặc `feedback` sẽ giữ lại để không hỏng lịch sử/khóa ngoại, đồng thời đánh dấu `is_hidden = true` để engine gợi ý và scheduler không bao giờ chọn lại.
+- Quán thật (`is_placeholder = false`) hoàn toàn không bị ảnh hưởng; có thể chạy lại nhiều lần (idempotent).
+
+### Bước 6: Xuất sang cấu trúc JSON tương thích `dishes.seed.json` (tùy chọn)
 ```bash
 node scripts/restaurants-to-seed.mjs --in=data/restaurants.csv --out=data/curated.seed.json
 ```
