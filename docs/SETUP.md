@@ -136,7 +136,11 @@ limit 5;
    - `NEXT_PUBLIC_VAPID_PUBLIC_KEY` (Public)
    - `SUPABASE_SERVICE_ROLE_KEY` (**Secret / Server-only**)
 3. Deploy bản production.
-- **Kết quả mong đợi:** Mở `https://<domain>/welcome` và `https://<domain>/` tải nhanh, không lỗi console, chuyển hướng `/settings` sang `/login` khi chưa đăng nhập.
+4. Chạy kiểm tra smoke ngay sau deploy (không cần secret):
+   ```bash
+   pnpm smoke:deployed https://<domain-ứng-dụng>
+   ```
+- **Kết quả mong đợi:** `pnpm smoke:deployed` báo **11/11 kiểm tra đạt** (`/welcome`, `/login`, `/manifest.webmanifest`, `/sw.js` trả `200`; `/api/suggestion`, `/api/settings`, `/api/account` trả `401` khi chưa đăng nhập; đủ 4 security headers gồm `Content-Security-Policy-Report-Only`, `X-Content-Type-Options`, `Referrer-Policy`, `Permissions-Policy`).
 
 ---
 
