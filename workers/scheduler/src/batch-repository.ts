@@ -42,7 +42,7 @@ export function createBatchDependencies(client: SupabaseClient, vapid: VapidKeys
     async send(subscription, payload) { return sendWebPush(subscription, payload, vapid, options.fetcher); },
     async prune(ids) { const { error } = await client.from('push_subscriptions').delete().in('id', ids); if (error) throw new Error('Cleanup unavailable'); },
     async finish(results: BatchResult[]) {
-      const records = results.filter(r => r.status !== 'deferred').map(r => ({ id: r.id, claim_token: tokens.get(r.id), status: r.status, last_error: r.lastError, attempts: r.attempts, dish_id: r.selection?.dishId ?? null, restaurant_id: r.selection?.restaurantId ?? null, seed: r.selection?.seed ?? null }));
+      const records = results.map(r => ({ id: r.id, claim_token: tokens.get(r.id), status: r.status, last_error: r.lastError, attempts: r.attempts, dish_id: r.selection?.dishId ?? null, restaurant_id: r.selection?.restaurantId ?? null, seed: r.selection?.seed ?? null }));
       if (!records.length) return;
       const { error } = await rpc('finish_scheduler_batch', { p_results: records }); if (error) throw new Error('Batch completion unavailable');
     },
