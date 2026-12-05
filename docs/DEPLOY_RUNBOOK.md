@@ -315,6 +315,14 @@ Chạy truy vấn mục **2.6** trong [OPERATIONS.md](OPERATIONS.md) trên Supab
 
 ## Bảng lỗi thường gặp & Cách xử lý
 
+> **Khi gặp lỗi cần hỗ trợ chẩn đoán:** Chạy lệnh chỉ đọc sau rồi dán toàn bộ kết quả vào khung chat:
+> ```bash
+> pnpm diag
+> # Hoặc kèm URL web đã deploy để chạy thêm smoke:deployed:
+> pnpm diag https://<APP_DOMAIN>
+> ```
+> Lệnh `pnpm diag` **tuyệt đối không in giá trị biến môi trường** (chỉ in tên biến kèm trạng thái `CÓ`/`KHÔNG`) và tự động che email, token, khóa bí mật.
+
 | Triệu chứng / Lỗi | Nguyên nhân phổ biến | Cách kiểm tra & xử lý |
 | --- | --- | --- |
 | **Ai cũng đăng ký được dù chưa nằm trong `beta_invites`** (Auth Hook chưa bật) | `supabase/config.jsonc` chỉ áp dụng local; chưa bật hook trên Supabase Cloud Dashboard. | Vào **Authentication → Hooks → Before User Created**, bật hook và chọn Postgres Function `public.before_user_created_beta_guard`. Kiểm tra `select require_invite from public.beta_config where id = 1;` phải là `true`. |
