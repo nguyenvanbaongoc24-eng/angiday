@@ -1,12 +1,34 @@
-# Runbook Triển khai Cloud từng bước (`M1 → M7`)
+# Runbook Triển khai Cloud từng bước (`M0 → M7`)
 
 > Tài liệu vận hành chạy-được-từng-bước dành cho **Chủ dự án** khi triển khai Angiday lên **Supabase Cloud (Free)** và **Vercel Hobby (Free)**.  
-> **Nguyên tắc bảo mật:** Không bao giờ dán giá trị secret thật vào Git, PR, ảnh chụp màn hình hoặc khung chat. Mọi lệnh dưới đây chỉ dùng tên biến giữ chỗ dạng `<TEN_BIEN>`.
+> **Quy ước đánh số:** Runbook này **chỉ dùng ký hiệu mốc `M0 → M7`** theo đúng thứ tự thực hiện không vòng phụ thuộc (không trộn với số bước ở tài liệu khác).  
+> **Nguyên tắc bảo mật:** Không bao giờ dán giá trị secret thật vào Git, PR, ảnh chụp màn hình, lịch sử lệnh shell hoặc khung chat. Mọi lệnh dưới đây chỉ dùng tên biến giữ chỗ dạng `<TEN_BIEN>`.
 
-Trước khi bắt đầu, chạy kiểm tra sẵn sàng cục bộ (nếu đã cài biến môi trường mẫu):
+Trước khi bắt đầu, chạy kiểm tra sẵn sàng cục bộ:
 ```bash
 pnpm lint && pnpm typecheck && pnpm data:check && pnpm test
 ```
+
+---
+
+## M0 — Tạo project Vercel trước để lấy `<APP_DOMAIN>`
+
+> **Vì sao phải làm M0 trước M2:** Bước M2 (Google OAuth & Supabase Auth URLs) cần điền sẵn domain HTTPS cố định `https://<APP_DOMAIN>`. Tạo project Vercel trước giúp phá vòng phụ thuộc mà chưa cần deploy thành công ngay.
+
+### Thao tác & lệnh copy-paste
+1. Mở [Vercel Dashboard](https://vercel.com/new) (gói **Hobby – 0 đ**, phi thương mại) → **Import Git Repository** → chọn repo `angiday`.
+2. Đặt **Root Directory** là `apps/web` (hoặc giữ root monorepo với Build Command `pnpm --filter @angiday/web build`).
+3. Bấm **Create / Deploy** (lần build đầu có thể dừng hoặc hiển thị thiếu biến môi trường — chưa cần cấu hình 5 biến ở bước này, ta sẽ nạp đầy đủ và redeploy ở **M6**).
+4. Vào **Project Settings → Domains** và ghi lại domain HTTPS cố định của project làm `<APP_DOMAIN>` (ví dụ `angiday.vercel.app`).
+
+### Kết quả mong đợi
+- Có sẵn `<APP_DOMAIN>` dạng `https://<APP_DOMAIN>` thuộc quyền kiểm soát của bạn trên Vercel.
+
+### Cách kiểm tra đã đúng
+- Trong **Vercel Dashboard → Project → Settings → Domains**, domain `<APP_DOMAIN>` hiển thị trạng thái **Valid Configuration** (HTTPS).
+
+### Cách quay lui (Rollback)
+- Xóa project tạm trong **Vercel Dashboard → Settings → Delete Project** nếu muốn tạo lại tên domain khác (chưa có dữ liệu hay người dùng).
 
 ---
 
@@ -36,7 +58,7 @@ from information_schema.tables
 where table_schema = 'public'
 order by table_name;
 ```
-Phải thấy đủ các bảng: `anchors`, `beta_config`, `beta_invites`, `dish_restaurants`, `dishes`, `eat_history`, `feedback`, `meal_anchors`, `profiles`, `push_subscriptions`, `restaurants`, `suggestions`, `user_settings`, `weather_cache`, `weather_daily_usage`, `weather_reservations`.
+Phải thấy đủ các bảng: `anchors`, `beta_config`, `beta_invites`, `dish_restaurants`, `dishes`, `eat_history`, `feedback`, `magic_link_attempts`, `meal_anchors`, `profiles`, `push_subscriptions`, `restaurants`, `suggestions`, `user_settings`, `weather_cache`, `weather_daily_usage`, `weather_reservations`.
 
 ### Cách quay lui (Rollback)
 - Nếu chưa có người dùng thật và muốn làm sạch hoàn toàn để đẩy lại từ đầu:
@@ -47,7 +69,7 @@ Phải thấy đủ các bảng: `anchors`, `beta_config`, `beta_invites`, `dish
 
 ---
 
-## M2 — Sinh cặp khóa VAPID & cấu hình Google OAuth
+## M2 — Sinh cặp khóa VAPID, cấu hình Google OAuth & SMTP
 
 ### Thao tác & lệnh copy-paste
 1. Sinh cặp khóa Web Push VAPID trên máy cá nhân (file tạm không nằm trong Git):
@@ -55,7 +77,7 @@ Phải thấy đủ các bảng: `anchors`, `beta_config`, `beta_invites`, `dish
    node apps/web/scripts/generate-vapid.mjs .vapid.local.env
    ```
    Ghi lại `NEXT_PUBLIC_VAPID_PUBLIC_KEY` (công khai), `VAPID_PRIVATE_KEY` (bí mật), và đặt `VAPID_SUBJECT=mailto:<EMAIL_CUA_BAN>`.
-2. Vào [Google Cloud Console → Credentials](https://console.cloud.google.com/apis/credentials) → **Create Credentials → OAuth client ID (Web application)**:
+2. Vào [Google Cloud Console → Credentials](https://console.cloud.google.com/apis/credentials) → **Create Credentials → OAuth client ID (Web application)** (dùng `<APP_DOMAIN>` đã lấy ở **M0**):
    - **Authorized JavaScript origins:** `https://<APP_DOMAIN>`
    - **Authorized redirect URIs:** `https://<PROJECT_REF>.supabase.co/auth/v1/callback`
 3. Vào **Supabase Dashboard → Authentication → Providers → Google**: bật Google, dán `GOOGLE_CLIENT_ID` và `GOOGLE_CLIENT_SECRET`.
@@ -63,17 +85,31 @@ Phải thấy đủ các bảng: `anchors`, `beta_config`, `beta_invites`, `dish
    - **Site URL:** `https://<APP_DOMAIN>`
    - **Redirect URLs:** thêm `https://<APP_DOMAIN>/api/auth/callback`
 5. Giữ nguyên bật **Authentication → Rate Limits** mặc định cho email/OTP.
+6. **Kiểm tra & cấu hình SMTP cho Magic Link:**
+   - **Giới hạn email mặc định của Supabase** *(theo tài liệu chính thức [Supabase Auth SMTP](https://supabase.com/docs/guides/auth/auth-smtp) và [Auth Rate Limits](https://supabase.com/docs/guides/auth/rate-limits))*: dịch vụ email dựng sẵn chỉ cho phép **tối đa 2 email/giờ** cho toàn bộ dự án và **chỉ gửi được tới địa chỉ email nằm trong danh sách thành viên Team của tổ chức Supabase** (người dùng bên ngoài sẽ bị từ chối với lỗi `Email address not authorized`). Dịch vụ mặc định này chỉ dùng để thử nội bộ, không dùng cho người dùng beta bên ngoài.
+   - **Đường chính cho Beta khi chưa có SMTP riêng:** **Nếu chưa có tên miền riêng & Custom SMTP, bản beta dùng đăng nhập Google OAuth là đường chính** (không tốn hạn mức email của Supabase).
+   - **Cách kiểm tra trạng thái SMTP:** Vào **Supabase Dashboard → Authentication → SMTP Settings** (hoặc *Project Settings → Authentication → SMTP Settings*) kiểm tra công tắc **Enable Custom SMTP**; sau khi bật Custom SMTP có thể kiểm tra hạn mức gửi tại **Authentication → Rate Limits** (mặc định khởi điểm 30 email/giờ).
+   - **So sánh 2 lựa chọn Custom SMTP có gói miễn phí** *(khi muốn bật Magic Link cho người dùng beta bên ngoài)*:
+
+   | Nhà cung cấp | Gói miễn phí (0 đ) | Yêu cầu tên miền & xác thực DNS | Nguồn chính thức |
+   | --- | --- | --- | --- |
+   | **Resend Free** | **3.000 email/tháng**, tối đa **100 email/ngày**; hỗ trợ SMTP Relay. | Bắt buộc có tên miền riêng và xác thực DNS **SPF** + **DKIM** trước khi gửi cho người nhận bên ngoài. | [Resend Pricing](https://resend.com/pricing), [Resend Domains](https://resend.com/docs/dashboard/domains/introduction) |
+   | **Brevo Free** | **300 email/ngày** (không cần thẻ tín dụng, dùng chung transactional/SMTP & marketing). | Khuyến nghị/yêu cầu xác thực tên miền riêng qua bản ghi DNS **SPF** (`spf.brevo.com`) và **DKIM** để tránh rơi vào Spam. | [Brevo Pricing](https://www.brevo.com/pricing/), [Brevo Authentication](https://help.brevo.com/hc/en-us/articles/209467485) |
+
+   - Khi đã xác thực SPF/DKIM trên Resend hoặc Brevo, nhập `Host`, `Port`, `Username`, `Password` và `Sender email` vào **Supabase Dashboard → Authentication → SMTP Settings** và bật **Enable Custom SMTP**.
 
 ### Kết quả mong đợi
 - Tạo được file `.vapid.local.env` (xóa sau khi nhập vào Supabase & Vercel).
-- Google Provider ở trạng thái **Enabled**; Redirect URLs khớp chính xác domain HTTPS production.
+- Google Provider ở trạng thái **Enabled**; Redirect URLs khớp chính xác `<APP_DOMAIN>` từ **M0**.
+- Nếu bật Custom SMTP: công tắc **Enable Custom SMTP** ở trạng thái bật với sender domain đã xác thực SPF/DKIM; nếu chưa có tên miền riêng, ghi nhận rõ Google OAuth là đường đăng nhập chính cho beta.
 
 ### Cách kiểm tra đã đúng
 - Kiểm tra `NEXT_PUBLIC_VAPID_PUBLIC_KEY` là chuỗi base64url dài ~87 ký tự (bắt đầu bằng `B...`) và không có khoảng trắng/xuống dòng.
 - Kiểm tra URL trong Google Console và Supabase Auth URL Configuration khớp từng ký tự (không thừa dấu `/` ở cuối `Site URL`).
+- Vào **Supabase Dashboard → Authentication → SMTP Settings** xác nhận trạng thái Custom SMTP (bật hoặc tắt có chủ đích).
 
 ### Cách quay lui (Rollback)
-- Tắt tạm provider Google tại **Authentication → Providers → Google** (Magic Link vẫn hoạt động độc lập).
+- Tắt tạm provider Google tại **Authentication → Providers → Google** hoặc tắt **Enable Custom SMTP** tại **Authentication → SMTP Settings** nếu thông số SMTP bị sai.
 - Nếu lộ `VAPID_PRIVATE_KEY`: sinh cặp khóa mới, cập nhật cả Edge Secret lẫn Vercel env, và yêu cầu thiết bị đăng ký lại push.
 
 ---
@@ -164,13 +200,31 @@ where name in ('angiday_scheduler_url', 'angiday_scheduler_secret');
    pnpm --filter @angiday/scheduler build:edge
    supabase functions deploy scheduler --no-verify-jwt
    ```
-2. Kiểm tra thủ công 2 chiều (chưa có header → `401`, đúng header → `202`):
+2. Kiểm tra thủ công 2 chiều (chưa có header → `401`, đúng header → `202`). **Không gõ trực tiếp secret lên dòng lệnh `curl`** — đọc qua biến môi trường tạm ẩn ký tự rồi xóa khỏi phiên/lịch sử:
    ```bash
+   # Bash / Zsh (Linux, macOS, Git Bash)
    curl -i -X POST "https://<PROJECT_REF>.supabase.co/functions/v1/scheduler"
+
+   read -r -s -p "Nhập ANGIDAY_CRON_SECRET: " ANGIDAY_CRON_SECRET; echo
    curl -i -X POST "https://<PROJECT_REF>.supabase.co/functions/v1/scheduler" \
      -H "Content-Type: application/json" \
-     -H "x-angiday-cron: <ANGIDAY_CRON_SECRET>" \
+     -H "x-angiday-cron: ${ANGIDAY_CRON_SECRET}" \
      -d "{}"
+   unset ANGIDAY_CRON_SECRET
+   history -c
+   ```
+   ```powershell
+   # Windows PowerShell
+   $sec = Read-Host "Nhập ANGIDAY_CRON_SECRET" -AsSecureString
+   $bstr = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($sec)
+   $env:ANGIDAY_CRON_SECRET = [Runtime.InteropServices.Marshal]::PtrToStringAuto($bstr)
+   [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($bstr)
+   curl.exe -i -X POST "https://<PROJECT_REF>.supabase.co/functions/v1/scheduler" `
+     -H "Content-Type: application/json" `
+     -H "x-angiday-cron: $env:ANGIDAY_CRON_SECRET" `
+     -d "{}"
+   Remove-Item Env:ANGIDAY_CRON_SECRET
+   Clear-History
    ```
 3. Chỉ sau khi bước 2 trả đúng `401` và `202`, bật lịch chạy `pg_cron` 1 lần trong **SQL Editor**:
    ```sql
@@ -205,11 +259,10 @@ Nếu cần quay lại phiên bản Edge Function cũ: `git checkout <COMMIT_CU>
 
 ---
 
-## M6 — Host Web Next.js lên Vercel Hobby & Chạy Smoke Test
+## M6 — Cấu hình 5 biến môi trường trên Vercel Hobby, Deploy & Chạy Smoke Test
 
 ### Thao tác & lệnh copy-paste
-1. Mở [Vercel Dashboard](https://vercel.com/new), import repo GitHub `angiday`:
-   - **Root Directory:** `apps/web` *(hoặc giữ root monorepo với Build Command `pnpm --filter @angiday/web build`)*
+1. Mở lại project `angiday` đã tạo ở **M0** trên [Vercel Dashboard](https://vercel.com/dashboard) → **Settings → Environment Variables**.
 2. Cấu hình đủ **5 biến môi trường** (Production):
    - `NEXT_PUBLIC_SUPABASE_URL`
    - `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`
