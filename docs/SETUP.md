@@ -113,7 +113,20 @@ limit 5;
 
 ---
 
-## Bước 7 — Host ứng dụng web Next.js (xem `docs/HOSTING.md`)
+## Bước 7 — Nạp danh sách quán thật từ CSV lên Supabase Cloud
+
+1. Điền danh sách quán đã kiểm chứng vào `data/restaurants.csv` (xem quy chuẩn tại [DATA_CURATION.md](DATA_CURATION.md), đặt `is_placeholder=false`).
+2. Kiểm tra hợp lệ và sinh file SQL upsert idempotent theo `slug`:
+   ```bash
+   pnpm data:check
+   pnpm data:sql --in=data/restaurants.csv --out=data/restaurants.upsert.sql
+   ```
+3. Mở **Supabase Dashboard → SQL Editor**, dán nội dung `data/restaurants.upsert.sql` và bấm **Run**.
+- **Kết quả mong đợi:** Transaction chạy thành công không lỗi; truy vấn `select slug, name, is_placeholder, verified_at from public.restaurants where slug is not null;` hiển thị đủ các quán thật; chạy lại lần 2 vẫn giữ đúng số lượng (idempotent).
+
+---
+
+## Bước 8 — Host ứng dụng web Next.js (xem `docs/HOSTING.md`)
 
 1. Kết nối repo GitHub `angiday` vào **Vercel Hobby** (hoặc nền tảng đã chọn trong [HOSTING.md](HOSTING.md)), đặt Root Directory là `apps/web` (hoặc dùng lệnh monorepo `pnpm --filter @angiday/web build`).
 2. Cấu hình **5 biến môi trường** trên dashboard host:
@@ -127,7 +140,7 @@ limit 5;
 
 ---
 
-## Bước 8 — Kiểm tra trên điện thoại thật
+## Bước 9 — Kiểm tra trên điện thoại thật
 
 Thực hiện lần lượt theo:
 - [QA-CHECKLIST.md](QA-CHECKLIST.md) (cài PWA Android & iOS, đăng xuất/đổi tài khoản, xóa tài khoản)
