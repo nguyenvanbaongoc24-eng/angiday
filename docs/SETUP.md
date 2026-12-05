@@ -1,44 +1,135 @@
-# Setup and owner-provided configuration
+# Hướng dẫn Thiết lập dành cho Chủ dự án (Cloud & Secret)
 
-Never commit real keys, passwords, tokens, or `.env.local`. Use the provider dashboards or a local secret manager; do not paste secrets into issues or chat. Values in `.env.example` are empty placeholders.
+Danh sách tuần tự các việc **CHỈ chủ dự án thực hiện được** (tạo tài khoản, đặt secret, bật cron, host).  
+**Nguyên tắc bảo mật:** Không bao giờ dán khóa bí mật, mật khẩu, hoặc `.env.local` vào Git, PR, hay khung chat.
 
-## C2.1 — Supabase Auth and Google
+---
 
-Accounts: a Supabase project and a Google Cloud project with the Google Auth Platform enabled. A Google account is not needed for local magic-link tests.
+## Bước 1 — Tạo dự án Supabase Cloud (Free) & nạp Database
 
-Web environment:
+1. Tạo dự án mới tại [Supabase Dashboard](https://supabase.com/dashboard) (chọn region gần Việt Nam, ví dụ **Singapore**).
+2. Ghi lại (từ *Settings → API*):
+   - `Project URL` → dùng làm `NEXT_PUBLIC_SUPABASE_URL` và `SUPABASE_URL`
+   - `Publishable / anon key` → dùng làm `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`
+   - `service_role key` (bí mật) → dùng làm `SUPABASE_SERVICE_ROLE_KEY`
+3. Liên kết dự án và đẩy migration + dữ liệu mẫu từ máy cá nhân:
+   ```bash
+   supabase login
+   supabase link --project-ref <PROJECT_REF>
+   supabase db push
+   ```
+- **Kết quả mong đợi:** Toàn bộ migration trong `supabase/migrations/` áp dụng thành công, không báo lỗi SQL; trong *Table Editor* thấy đủ các bảng (`profiles`, `user_settings`, `anchors`, `meal_anchors`, `dishes`, `restaurants`, `suggestions`, `push_subscriptions`, `feedback`, `weather_cache`).
 
-| Name | Use | Visibility |
-| --- | --- | --- |
-| `NEXT_PUBLIC_SUPABASE_URL` | Supabase project URL | Public |
-| `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Supabase publishable/anon key | Public |
-| `NEXT_PUBLIC_APP_URL` | Exact app origin, for example `http://127.0.0.1:3000` locally | Public |
-| `SUPABASE_SERVICE_ROLE_KEY` | Server-only hard deletion of the authenticated user's account | Secret; never expose to browser |
+---
 
-In Supabase Auth URL Configuration set the Site URL to the app origin and add `<app-origin>/api/auth/callback` to allowed redirect URLs. For local tests the origin is `http://127.0.0.1:3000`. Enable email sign-in and signups; configure a suitable email delivery provider before production as needed. In Google Auth Platform create a **Web application** OAuth client, add the app origin as an authorized JavaScript origin, and add the exact Supabase callback URL displayed in Supabase's Google provider settings as the authorized redirect URI. Enter the Google client ID and client secret in that Supabase provider configuration; the app does not need the Google secret. Local Supabase callback is `http://127.0.0.1:54321/auth/v1/callback`. See [Supabase Google setup](https://supabase.com/docs/guides/auth/social-sign-in/auth-google) and [redirect URLs](https://supabase.com/docs/guides/auth/redirect-urls).
+## Bước 2 — Sinh cặp khóa VAPID cho Web Push
 
-Run the new migration through the approved deployment process; this PR does not apply migrations to cloud. The signup trigger creates a profile and backfills existing auth users. Deleting an account removes the Auth user and cascades to owned rows in the current schema. Supabase access tokens already issued can remain valid until expiry; endpoints must continue validating identity. Supabase Storage objects owned by a user can block account deletion; storage ownership is outside the current schema and must be addressed if storage is introduced.
+Chạy trên máy cục bộ (tham số vị trí; file đầu ra không nằm trong Git):
+```bash
+node apps/web/scripts/generate-vapid.mjs .vapid.local.env
+```
+- **Kết quả mong đợi:** Tạo file `.vapid.local.env` (quyền `0600`) chứa `NEXT_PUBLIC_VAPID_PUBLIC_KEY` (công khai) và `VAPID_PRIVATE_KEY` (bí mật). Đặt thêm `VAPID_SUBJECT=mailto:<email-của-bạn>`. Xóa file tạm sau khi đã nhập vào nhà cung cấp.
 
-The auth-hardening migration creates a shared rolling magic-link limit and checks the current session's creation time for account deletion. It requires no extra account or secret. Configure provider-side Auth rate limits separately: the app-level limit cannot govern requests made directly to the Supabase Auth endpoint. Account deletion requires a session created within 15 minutes; Lane A handles reauthentication guidance (issue #21).
+`POST /api/push/subscribe` và `DELETE /api/push/subscribe` chỉ dùng được sau khi đăng nhập; trình duyệt gửi subscription JSON và không được ghi endpoint/khóa vào log. Xem hợp đồng đầy đủ tại [API.md](API.md) và checklist thiết bị thật tại [PUSH_DEVICE_CHECKLIST.md](PUSH_DEVICE_CHECKLIST.md).
 
-The shared Auth API and protected-route contract is documented in [API.md](API.md). `/login` UI is owned by Lane A.
+---
 
-Local browser E2E: start an isolated, unlinked Supabase stack with Auth and Mailpit, allow `http://127.0.0.1:3000/api/auth/callback`, apply migrations and build the web app. Set the four variables above to the **local** stack values, set `ANGIDAY_LOCAL_AUTH_E2E=1`, then run `node apps/web/tests/local-auth-e2e.cjs`. It refuses non-loopback Supabase and creates/deletes only its own synthetic user and matching local mail. It tests magic-link signup, sign-in, sign-out, protected redirects and deletion in Chromium. It does not exercise real Google OAuth.
+## Bước 3 — Cấu hình Google OAuth & Supabase Auth URLs
 
-## C2.2 — Settings
+1. Vào [Google Cloud Console → Google Auth Platform → Clients](https://console.cloud.google.com/apis/credentials), tạo **OAuth Client ID** loại **Web application**:
+   - **Authorized JavaScript origins:** `<URL-ứng-dụng-của-bạn>` (ví dụ `https://angiday.vercel.app`)
+   - **Authorized redirect URI:** `https://<PROJECT_REF>.supabase.co/auth/v1/callback`
+2. Vào **Supabase Dashboard → Authentication → Providers → Google**: bật Google, dán `Client ID` và `Client Secret`.
+3. Vào **Supabase Dashboard → Authentication → URL Configuration**:
+   - **Site URL:** `https://<domain-ứng-dụng>`
+   - **Redirect URLs:** thêm `https://<domain-ứng-dụng>/api/auth/callback`
+4. Vào **Authentication → Rate Limits**: giữ bật giới hạn mặc định của Supabase Auth cho email/OTP.
+- **Kết quả mong đợi:** Bấm nút "Đăng nhập với Google" hoặc Magic Link trên web chuyển hướng về `/api/auth/callback` rồi vào `/` không báo lỗi `redirect_uri_mismatch`.
 
-Uses the C2.1 Supabase project, authenticated session, `NEXT_PUBLIC_SUPABASE_URL`, and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`; no additional account or secret is required. Apply the C2.2 migration through the approved deployment process; it is not applied to cloud by this PR. The API and consent ordering are documented in [API.md](API.md). The Lane A settings UI must support configurable meal anchors and save consent before coordinates (cross-lane issue #31). Final consent wording remains `TODO(legal)`.
+---
 
-## C2.3 — Web Push
+## Bước 4 — Đặt Secret trên Supabase (Vault & Edge Secrets)
 
-No paid push provider is planned. Run `node apps/web/scripts/generate-vapid.mjs` from the repository root to append a new key pair to `apps/web/.env.local`; the script refuses to overwrite an existing VAPID pair. Set `VAPID_SUBJECT` separately to a contact URI (`mailto:` or `https:`). `NEXT_PUBLIC_VAPID_PUBLIC_KEY` is public; keep `VAPID_PRIVATE_KEY` server-only and never commit generated keys. Set the same values in the server/worker secret store before deployment. Android Chrome and installed iOS 16.4+ PWA devices are needed for the task's manual acceptance tests. Lane A's service worker on main handles push and click events.
+1. Tạo một chuỗi bí mật ngẫu nhiên ≥ 32 ký tự cho cron:
+   ```bash
+   node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
+   ```
+2. Đặt **4 Edge Function Secrets** *(Supabase tự động bơm `SUPABASE_URL` và `SUPABASE_SERVICE_ROLE_KEY`, đồng thời chặn đặt thủ công biến có tiền tố `SUPABASE_`)*:
+   ```bash
+   supabase secrets set \
+     VAPID_PUBLIC_KEY="<NEXT_PUBLIC_VAPID_PUBLIC_KEY>" \
+     VAPID_PRIVATE_KEY="<VAPID_PRIVATE_KEY>" \
+     VAPID_SUBJECT="mailto:<email-của-bạn>" \
+     ANGIDAY_CRON_SECRET="<CHUỖI_BÍ_MẬT_64_KÝ_TỰ>"
+   ```
+3. Lưu URL và bí mật cron qua giao diện **Supabase Dashboard → Integrations → Vault → Add new secret** *(không dán secret trực tiếp vào SQL Editor để tránh lưu lại trong lịch sử truy vấn)*:
+   - Tên `angiday_scheduler_url` → giá trị `https://<PROJECT_REF>.supabase.co/functions/v1/scheduler`
+   - Tên `angiday_scheduler_secret` → giá trị `<CHUỖI_BÍ_MẬT_64_KÝ_TỰ>`
+- **Kết quả mong đợi:** `supabase secrets list` hiển thị đủ 4 biến ứng dụng (`VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`, `ANGIDAY_CRON_SECRET`); trong *Vault* thấy 2 mục `angiday_scheduler_url` và `angiday_scheduler_secret`.
 
-`POST /api/push/subscribe` requires an authenticated session and JSON `{endpoint, keys: {p256dh, auth}}`; `DELETE` requires JSON `{endpoint}` and deletes only that session's subscription. Both reject mismatched origins. Endpoints are restricted to HTTPS FCM, Mozilla push and Apple push hosts to avoid sending server requests to arbitrary hosts. Subscription endpoints and auth secrets are sensitive and must not be logged. The delivery helper prunes 404/410 responses; other failures are reported without logging subscription material. The service-worker payload contract is `{title, body, icon, data: {suggestionId}}` with click target `/s/{id}`. C2.4 will supply the sending trigger.
+---
 
-## C2.4 — Supabase Edge scheduler (planned)
+## Bước 5 — Build & Deploy Edge Function `scheduler`
 
-The owner selected a Supabase Free Edge Function with pg_cron and pg_net, replacing the prior Cloudflare Worker plan. PR #34 contains the implementation, verified provider budget and detailed setup instructions. Staging still requires a linked Supabase project, Vault cron secret, Edge VAPID secrets, and physical device subscriptions. Do not deploy from this PR or commit secrets.
+Build bundle trước (vì file `_shared/scheduler.generated.mjs` nằm trong `.gitignore`), sau đó deploy:
+```bash
+pnpm --filter @angiday/scheduler build:edge
+supabase functions deploy scheduler --no-verify-jwt
+```
+*(Bắt buộc `--no-verify-jwt` vì hàm tự xác thực bằng header `x-angiday-cron` so sánh timing-safe với `ANGIDAY_CRON_SECRET`.)*
 
-## C3.1–C3.3
+Kiểm tra nhanh từ terminal:
+```bash
+# Không có header -> phải trả 401
+curl -i -X POST "https://<PROJECT_REF>.supabase.co/functions/v1/scheduler"
+# Có header đúng -> phải trả 202
+curl -i -X POST "https://<PROJECT_REF>.supabase.co/functions/v1/scheduler" \
+  -H "Content-Type: application/json" \
+  -H "x-angiday-cron: <CHUỖI_BÍ_MẬT_64_KÝ_TỰ>" \
+  -d "{}"
+```
+- **Kết quả mong đợi:** Request không header trả **HTTP 401**; request đúng header trả **HTTP 202**.
 
-No additional owner-provided account or secret is specified yet. Observability and free-tier alerting (C3.2), and optional OSM discovery (C3.3), must be assessed against actual free-tier limits before choosing any additional integration.
+---
+
+## Bước 6 — Bật lịch chạy `pg_cron` (chỉ làm sau khi Bước 4 & 5 đạt)
+
+Chạy 1 lần trong **Supabase SQL Editor**:
+```sql
+select cron.schedule(
+  'angiday-scheduler-every-minute',
+  '* * * * *',
+  $$select public.trigger_angiday_scheduler();$$
+);
+```
+Kiểm tra sau 2 phút:
+```sql
+select status, start_time, return_message
+from cron.job_run_details
+order by start_time desc
+limit 5;
+```
+- **Kết quả mong đợi:** Các dòng gần nhất có `status = 'succeeded'`.
+
+---
+
+## Bước 7 — Host ứng dụng web Next.js (xem `docs/HOSTING.md`)
+
+1. Kết nối repo GitHub `angiday` vào **Vercel Hobby** (hoặc nền tảng đã chọn trong [HOSTING.md](HOSTING.md)), đặt Root Directory là `apps/web` (hoặc dùng lệnh monorepo `pnpm --filter @angiday/web build`).
+2. Cấu hình **5 biến môi trường** trên dashboard host:
+   - `NEXT_PUBLIC_SUPABASE_URL` (Public)
+   - `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` (Public)
+   - `NEXT_PUBLIC_APP_URL` (Public, đúng origin HTTPS ví dụ `https://angiday.vercel.app`, không có dấu `/` cuối)
+   - `NEXT_PUBLIC_VAPID_PUBLIC_KEY` (Public)
+   - `SUPABASE_SERVICE_ROLE_KEY` (**Secret / Server-only**)
+3. Deploy bản production.
+- **Kết quả mong đợi:** Mở `https://<domain>/welcome` và `https://<domain>/` tải nhanh, không lỗi console, chuyển hướng `/settings` sang `/login` khi chưa đăng nhập.
+
+---
+
+## Bước 8 — Kiểm tra trên điện thoại thật
+
+Thực hiện lần lượt theo:
+- [QA-CHECKLIST.md](QA-CHECKLIST.md) (cài PWA Android & iOS, đăng xuất/đổi tài khoản, xóa tài khoản)
+- [PUSH_DEVICE_CHECKLIST.md](PUSH_DEVICE_CHECKLIST.md) (nhận push thật trên Android Chrome & iOS 16.4+ PWA)
+- [OPERATIONS.md](OPERATIONS.md) (kiểm tra hạn mức miễn phí hằng tuần)

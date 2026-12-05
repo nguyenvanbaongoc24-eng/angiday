@@ -26,6 +26,10 @@ Weather is requested from Open-Meteo using the stored anchor rounded to three de
 
 `POST /api/history` accepts `{ "dishId": "phobo" }` and returns `{ "ok": true }` with status 201. It writes only the authenticated user's history. A user must have the referenced dish in the catalog.
 
+## Feedback
+
+`GET /api/feedback` returns `{ blockedRestaurantIds: string[] }` listing restaurants that the verified authenticated user has downvoted (`positive: false`) at least twice. `POST /api/feedback` accepts `{ restaurantId, positive, reason? }` (UUID `restaurantId`, boolean `positive`, optional `reason` up to 300 characters), inserts a row owned by the authenticated user into `public.feedback`, and returns `201 { ok: true, blocked: boolean, negativeCount: number }`. Blocking is strictly per-user: two thumbs-down ratings from user A hide that restaurant from user A's suggestions without affecting other users.
+
 ## Settings and anchors
 
 `GET /api/settings` returns `{settings}` (null when absent). `PUT /api/settings` accepts `{settings}` with `avoid`, `mealTimes` (`sang`, `trua`, `toi` in `HH:mm`), `leadMinutes` (15, 30 or 45), `repeatWindowDays` (7 or 30), `minRating` (3.5–4.8 in 0.1 increments), `locationConsentGranted`, `locationConsentUpdatedAt` (ISO string or null), `onboardingCompleted`, and optional `themePrefs` (`themeId`, `layout`, `blurPx`, `radiusPx`). The server records the consent timestamp itself. `DELETE /api/settings` deletes settings and clears stored anchor coordinates.
