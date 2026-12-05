@@ -15,7 +15,10 @@ Cập nhật: **2026-12-05** · Toàn bộ mã nguồn vận hành trên **gói 
   - Allowlist host FCM, Mozilla, Apple (`*.push.apple.com`), Microsoft Edge WNS (`*.notify.windows.com`).
   - Scheduler trên Supabase Edge + `pg_cron`/`pg_net` chống gửi trùng (unique `(user_id, meal, local_date)` + `SKIP LOCKED` + `claim_token`), cắt quá hạn 20 phút, backoff tăng dần tôn trọng `Retry-After`, giải phóng `deferred`, ưu tiên `sent` cho đa thiết bị.
   - Benchmark 200 user lúc 11:30 (`limit=40, concurrency=10`): CPU ~2,73 ms/lượt, tối đa 187 ms/lô (< 10% trần 2.000 ms), 100 người xong trong ~3 phút (< 5 phút mục tiêu), chỉ ~8,9% hạn mức 500.000 lượt Edge/tháng.
-- **Phản hồi & Dữ liệu quán (`C3.1`, `C3.3`, `T3`):** Nút 👍/👎 + API `/api/feedback` + pgTAP RLS; bộ công cụ CSV (`pnpm data:check`, `scripts/osm-candidates.mjs`, `pnpm data:sql` sinh SQL upsert idempotent theo `restaurants.slug`).
+- **Phản hồi, Chỉ số Beta & Dữ liệu quán (`C3.1`, `C3.3`, `T3`, PR #46, PR #47):**
+  - Nút 👍/👎 + API `/api/feedback` + pgTAP RLS.
+  - Đo chỉ số beta tối giản (chỉ lưu dấu thời gian `opened_at` khi mở `/s/{id}` và `directions_clicked_at` khi bấm chỉ đường qua `POST /api/suggestion/event`, không thu thêm dữ liệu cá nhân, không dùng analytics bên ngoài), kèm truy vấn SQL cho cả 4 chỉ số mục 10 `MASTER_PLAN.md` trong [OPERATIONS.md](OPERATIONS.md) và 9 assertions pgTAP.
+  - Bộ công cụ dữ liệu quán (`pnpm data:check`, `scripts/osm-candidates.mjs`, `pnpm data:sql` sinh SQL upsert idempotent theo `restaurants.slug`, và `pnpm data:sql --remove-placeholders` gỡ/ẩn an toàn quán minh họa với cột `is_hidden` được lọc ở cả engine, web API và scheduler + 6 assertions pgTAP).
 - **Chất lượng, Bảo mật & Tài liệu (`A5.1`, `A5.2`, `C3.2`, `T5`):**
   - CI đầy đủ 3 job xanh (`checks`, `database` pgTAP, `e2e` Playwright + `axe-core` trên bản production).
   - Trang giới thiệu `/welcome` không thu thập dữ liệu.
@@ -29,7 +32,7 @@ Cập nhật: **2026-12-05** · Toàn bộ mã nguồn vận hành trên **gói 
 1. **Thiết lập Cloud & Secret theo đúng thứ tự trong [SETUP.md](SETUP.md) (Bước 1 → Bước 10):**
    - Tạo Supabase Cloud Free → `supabase db push` → sinh VAPID → cấu hình Google OAuth → **bật Auth Hook `before_user_created_beta_guard` trên Dashboard (Bước 4)** và thêm email được mời vào `public.beta_invites` → đặt 4 Edge Secrets & 2 Vault Secrets → `build:edge` & deploy Edge Function `scheduler` → bật `pg_cron`.
    - Host web Next.js lên **Vercel Hobby** (xem [HOSTING.md](HOSTING.md)) → chạy `pnpm smoke:deployed https://<domain>`.
-2. **Nạp danh sách quán thật:** Điền `data/restaurants.csv` (đặt `is_placeholder=false`) → `pnpm data:check` → `pnpm data:sql` → dán vào Supabase SQL Editor.
+2. **Nạp danh sách quán thật & gỡ quán minh họa:** Điền `data/restaurants.csv` (đặt `is_placeholder=false`) → `pnpm data:check` → `pnpm data:sql` → dán vào Supabase SQL Editor; sau đó chạy `pnpm data:sql --remove-placeholders` để gỡ/ẩn an toàn các quán minh họa.
 3. **Kiểm thử trên thiết bị thật:** Chạy [QA-CHECKLIST.md](QA-CHECKLIST.md) (kể cả mục 7 kiểm tra giới hạn beta theo email) và [PUSH_DEVICE_CHECKLIST.md](PUSH_DEVICE_CHECKLIST.md) (Android Chrome + iOS 16.4+ PWA) và theo dõi ≥ 20 lượt gửi thật trên staging.
 4. **Hoàn thiện văn bản pháp lý:** Thay thế toàn bộ `[TODO(legal)]` ở `/privacy`, `/terms`, và hộp đồng ý tọa độ theo Nghị định 13/2023/NĐ-CP.
 
