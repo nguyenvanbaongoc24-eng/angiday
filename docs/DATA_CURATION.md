@@ -71,7 +71,20 @@ pnpm data:check
 ```
 Lệnh sẽ kiểm tra `data/restaurants.template.csv` và `data/restaurants.csv` (nếu có), báo lỗi chi tiết theo từng số dòng bằng tiếng Việt và làm fail CI nếu có lỗi.
 
-### Bước 4: Xuất sang cấu trúc tương thích `dishes.seed.json`
+### Bước 4: Xuất SQL upsert idempotent để nạp lên Supabase Cloud
+```bash
+# Kiểm tra CSV trước
+pnpm data:check
+# Sinh file SQL upsert idempotent theo `restaurants.slug`
+pnpm data:sql --in=data/restaurants.csv --out=data/restaurants.upsert.sql
+# Hoặc chạy thử với 3 dòng mẫu (is_placeholder=true):
+pnpm data:sql --template --stdout
+```
+- Script chỉ sinh SQL khi CSV vượt qua `pnpm data:check` với 0 lỗi.
+- Câu lệnh dùng `INSERT ... ON CONFLICT (slug) DO UPDATE` nên có thể dán chạy lại nhiều lần trong **Supabase Dashboard → SQL Editor** mà không tạo quán trùng.
+- **Không sửa `supabase/seed.sql`** (file đó chỉ dành cho database local & CI pgTAP).
+
+### Bước 5: Xuất sang cấu trúc JSON tương thích `dishes.seed.json` (tùy chọn)
 ```bash
 node scripts/restaurants-to-seed.mjs --in=data/restaurants.csv --out=data/curated.seed.json
 ```

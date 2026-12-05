@@ -15,3 +15,23 @@ Checked against provider documentation on 2026-12-03. This is a planning budget,
 Supabase may pause a Free project after insufficient activity over seven days. Its [pause policy](https://supabase.com/docs/guides/platform/free-project-pausing) says some user database activity generally helps but does not guarantee that an automated keep-alive query prevents a pause. Monitor project status and owner emails and restore a paused project through the dashboard; a cron inside a paused database cannot unpause it.
 
 Verify the actual plan, availability, provider accounting and limits again before deploying. The checked-in proof and tests do not authorize or perform a cloud deployment.
+
+## T2 — Kết quả đo công suất (200 người dùng cùng đến giờ 11:30)
+
+Đo cục bộ ngày 2026-12-05 bằng bài kiểm thử tích hợp `workers/scheduler/src/capacity.benchmark.test.ts` (chạy `@angiday/engine` thật + mã hóa Web Push RFC 8291 thật bằng `@block65/webcrypto-web-push`, mock HTTP 5 ms/lượt):
+
+| Chỉ số | Giá trị đo được (`limit = 40, concurrency = 10`) | So với giới hạn Free |
+| --- | --- | --- |
+| Tổng số người dùng mô phỏng (11:30) | 200 người (5 lô × 40 người) | — |
+| CPU trung bình mỗi lượt gửi | **2,73 ms** | — |
+| CPU tối đa 1 lô 40 người | **187 ms** (lô lạnh đầu tiên; các lô sau 62–142 ms) | **~9,3%** trần 2.000 ms CPU / Edge Worker |
+| Tổng thời gian xử lý 5 lô (mock I/O 5 ms) | **415,7 ms** wall-clock (`547 ms` tổng CPU) | Rất xa trần 150 s wall-clock |
+| Thời gian hoàn tất 100 người (1 cron/phút) | `ceil(100 / 40) = 3` nhịp (**~2–3 phút**) | Đạt mục tiêu **< 5 phút** |
+| Thời gian hoàn tất 200 người (1 cron/phút) | `ceil(200 / 40) = 5` nhịp (**~4–5 phút**) | Nằm trong cửa sổ ±5 phút |
+| Lượt gọi Edge Function / tháng (1 cron/phút) | **40.320 – 44.640 lượt/tháng** | **~8,9%** hạn mức 500.000/tháng |
+
+**Kết luận & cấu hình áp dụng:**
+- Nâng `limit` từ `20` lên **`40`**, giữ `concurrency: 10`, `timeoutMs: 5000` trong `workers/scheduler/src/edge-entry.ts`. Ngay cả khi Edge vCPU trên cloud chậm hơn máy đo 4–5 lần và cộng thêm thời gian serialize PostgREST, mỗi lô 40 người vẫn nằm an toàn dưới ~1.000 ms CPU (< 50% trần 2.000 ms).
+- **Chưa cần thêm cron thứ hai** cho giai đoạn beta kín (≤ 200 người trùng giờ 11:30). Nếu sau này vượt 200 người trùng giờ cao điểm, có thể thêm 1 job cron thứ hai lệch pha 30 giây (`limit: 40`), nâng công suất lên 80 người/phút với tổng mức tiêu thụ ~89.280 lượt/tháng (~17,9% hạn mức 500.000 Free).
+- **Giới hạn đo đạc:** Số đo trên dùng mock push endpoint (không gồm độ trễ mạng thật tới FCM/APNs/WNS và độ trễ DB cloud); cần đối chiếu lại bằng ≥ 20 lượt gửi thật trên staging trước khi mở rộng quy mô.
+
