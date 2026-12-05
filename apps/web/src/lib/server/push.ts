@@ -9,8 +9,13 @@ function safeEndpoint(value: unknown): value is string {
   if (typeof value !== 'string' || value.length > 2048) return false;
   try {
     const url = new URL(value), host = url.hostname;
+    const isSubdomainOf = (suffix: string) =>
+      host.length > suffix.length && !host.startsWith('.') && host.endsWith(suffix);
     return url.protocol === 'https:' && !url.username && !url.password && !url.port && !url.hash &&
-      (host === 'fcm.googleapis.com' || host === 'updates.push.services.mozilla.com' || host.endsWith('.push.apple.com'));
+      (host === 'fcm.googleapis.com'
+        || host === 'updates.push.services.mozilla.com'
+        || isSubdomainOf('.push.apple.com')
+        || isSubdomainOf('.notify.windows.com'));
   } catch { return false; }
 }
 function response(error?: string, status = 200) { return Response.json(error ? { error } : { ok: true }, { status, headers: { 'Cache-Control': 'no-store' } }); }
