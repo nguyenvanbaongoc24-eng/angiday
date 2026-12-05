@@ -34,6 +34,22 @@ export interface AuthScreenProps {
   service?: AuthService;
 }
 
+function formatMagicLinkError(message?: string): string {
+  if (!message) {
+    return 'Không thể gửi liên kết đăng nhập qua email lúc này (dịch vụ gửi mail có thể đang chạm giới hạn). Vui lòng bấm "Tiếp tục với Google" ở trên để đăng nhập nhanh hơn.';
+  }
+  const lower = message.toLowerCase();
+  if (
+    lower.includes('email chưa hợp lệ') ||
+    lower.includes('email không hợp lệ') ||
+    lower.includes('beta') ||
+    lower.includes('danh sách mời')
+  ) {
+    return message;
+  }
+  return `${message} Dịch vụ gửi email có thể đang chạm giới hạn — bạn hãy bấm "Tiếp tục với Google" ở trên để đăng nhập nhanh hơn.`;
+}
+
 export function AuthScreen({ service = localAuthService }: AuthScreenProps) {
   const searchParams = useSearchParams();
   const nextPath = sanitizeNextPath(searchParams.get('next'));
@@ -70,7 +86,7 @@ export function AuthScreen({ service = localAuthService }: AuthScreenProps) {
     setSubmitting(false);
 
     if (!res.ok) {
-      setError(res.errorMessage ?? 'Không thể gửi liên kết đăng nhập.');
+      setError(formatMagicLinkError(res.errorMessage));
       return;
     }
 
@@ -218,13 +234,14 @@ export function AuthScreen({ service = localAuthService }: AuthScreenProps) {
                 <CardContent className="space-y-5">
                   <Button
                     type="button"
-                    variant="secondary"
+                    variant="primary"
+                    data-testid="google-signin-primary"
                     className="w-full"
                     disabled={submitting}
                     onClick={() => void handleGoogleSignIn()}
                   >
-                    <Globe className="h-4 w-4 text-accent" aria-hidden="true" />
-                    Tiếp tục với Google
+                    <Globe className="h-4 w-4" aria-hidden="true" />
+                    Tiếp tục với Google (Khuyên dùng)
                   </Button>
 
                   <div className="flex items-center gap-3 text-xs text-muted">
@@ -279,7 +296,8 @@ export function AuthScreen({ service = localAuthService }: AuthScreenProps) {
 
                       <Button
                         type="submit"
-                        variant="primary"
+                        variant="secondary"
+                        data-testid="magic-link-submit"
                         className="w-full"
                         disabled={submitting}
                       >

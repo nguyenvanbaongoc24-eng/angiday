@@ -13,8 +13,11 @@ test.describe('A4.4 Auth UI & Delete Account connected to C2.1', () => {
     page.on('console', (msg) => {
       if (msg.type() === 'error') {
         const text = msg.text();
-        // Ignore expected Chromium network log for our mocked 403 reauth_required test case
-        if (!text.includes('status of 403 (Forbidden)')) {
+        // Ignore expected Chromium network logs for our mocked 403 / 503 test cases
+        if (
+          !text.includes('status of 403 (Forbidden)') &&
+          !text.includes('status of 503 (Service Unavailable)')
+        ) {
           consoleErrors.push(text);
         }
       }
@@ -34,16 +37,32 @@ test.describe('A4.4 Auth UI & Delete Account connected to C2.1', () => {
       page.getByRole('alert').filter({ hasText: 'Liên kết đăng nhập đã hết hạn' }),
     ).toBeVisible();
 
-    // 3. Magic link validation + live POST /api/auth/magic-link
+    // 3. Google button is primary CTA above secondary magic-link button
+    const googleBtn = page.getByTestId('google-signin-primary');
+    const magicBtn = page.getByTestId('magic-link-submit');
+    await expect(googleBtn).toBeVisible();
+    await expect(googleBtn).toHaveClass(/from-accent/);
+    await expect(magicBtn).toBeVisible();
+    await expect(magicBtn).not.toHaveClass(/from-accent/);
+
+    // 3b. Magic link validation + SMTP failure suggests Google + live POST /api/auth/magic-link
     await page.getByLabel('Địa chỉ email').fill('sai-dinh-dang');
     await page.getByRole('button', { name: 'Gửi liên kết đăng nhập' }).click();
     await expect(
       page.getByRole('alert').filter({ hasText: 'Email chưa hợp lệ' }),
     ).toBeVisible();
 
-    let magicLinkCalled = false;
+    let magicLinkCalls = 0;
     await page.route('**/api/auth/magic-link', async (route) => {
-      magicLinkCalled = true;
+      magicLinkCalls += 1;
+      if (magicLinkCalls === 1) {
+        await route.fulfill({
+          status: 503,
+          contentType: 'application/json',
+          body: JSON.stringify({ error: 'Không thể gửi liên kết. Hãy thử lại.' }),
+        });
+        return;
+      }
       await route.fulfill({
         status: 200,
         contentType: 'application/json',
@@ -53,8 +72,13 @@ test.describe('A4.4 Auth UI & Delete Account connected to C2.1', () => {
 
     await page.getByLabel('Địa chỉ email').fill('ngoc@angiday.vn');
     await page.getByRole('button', { name: 'Gửi liên kết đăng nhập' }).click();
+    await expect(
+      page.getByRole('alert').filter({ hasText: 'Tiếp tục với Google' }),
+    ).toBeVisible();
+
+    await page.getByRole('button', { name: 'Gửi liên kết đăng nhập' }).click();
     await expect(page.getByTestId('magic-link-sent')).toBeVisible();
-    expect(magicLinkCalled).toBe(true);
+    expect(magicLinkCalls).toBe(2);
 
     // 4. Authenticated session allows /settings; 403 reauth_required prompts re-login, then 200 confirms deletion
     await setMockSupabaseSession(context);
