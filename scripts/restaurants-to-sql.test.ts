@@ -1,0 +1,63 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { describe, expect, it } from 'vitest';
+import { generateRestaurantsUpsertSql } from './restaurants-to-sql.mjs';
+
+const SEED_PATH = path.resolve(process.cwd(), 'data/dishes.seed.json');
+const TEMPLATE_PATH = path.resolve(
+  process.cwd(),
+  'data/restaurants.template.csv',
+);
+
+const validDishIds = new Set(
+  (JSON.parse(fs.readFileSync(SEED_PATH, 'utf8')).dishes ?? []).map(
+    (d: { id: string }) => d.id,
+  ),
+);
+
+describe('T3 restaurants-to-sql idempotent upsert generator', () => {
+  it('generates valid idempotent SQL from the 3-row template CSV (is_placeholder=true)', () => {
+    const csv = fs.readFileSync(TEMPLATE_PATH, 'utf8');
+    const sql = generateRestaurantsUpsertSql(
+      csv,
+      validDishIds,
+      new Date('2026-12-05T00:00:00Z'),
+    );
+
+    expect(sql).toContain('begin;');
+    expect(sql).toContain('commit;');
+    expect(sql).toContain('on conflict (slug) do update set');
+    expect(sql).toContain('insert into public.dish_restaurants (dish_id, restaurant_id)');
+    expect(sql).toContain("'pho-le-nha-q1'");
+    expect(sql).toContain('NULL, true)');
+  });
+
+  it('sets is_placeholder=false, verified_at, and safely escapes single quotes for real restaurants', () => {
+    const header =
+      'slug,name,district,address,lat,lng,angiday_rating,review_note,source_notes,verified_at,verified_by,dish_ids,price_range,is_placeholder';
+    const row =
+      "pho-ong-ba,Phở Ông's Bà,Quận 1,\"12 Lê Lợi, Q1\",10.77689,106.70090,4.6,\"Nước ngọt\",\"Khảo sát\",2026-12-04,ngoc,phobo;comtam,55k-75k,false";
+    const sql = generateRestaurantsUpsertSql(
+      `${header}\n${row}\n`,
+      validDishIds,
+      new Date('2026-12-05T00:00:00Z'),
+    );
+
+    expect(sql).toContain("'Phở Ông''s Bà'");
+    expect(sql).toContain("'2026-12-04T00:00:00+07:00'::timestamptz, false)");
+    expect(sql).toContain("('phobo'), ('comtam')");
+  });
+
+  it('refuses to generate SQL when CSV fails data:check validation', () => {
+    const badCsv =
+      'slug,name,district,address,lat,lng,angiday_rating,review_note,source_notes,verified_at,verified_by,dish_ids,price_range,is_placeholder\n' +
+      'bad-dish,Quán X,Quận 1,123,10.77689,106.70090,4.5,OK,OSM,2026-12-04,ngoc,nonexistent-dish,50k,false\n';
+    expect(() =>
+      generateRestaurantsUpsertSql(
+        badCsv,
+        validDishIds,
+        new Date('2026-12-05T00:00:00Z'),
+      ),
+    ).toThrow(/CSV không hợp lệ/);
+  });
+});
