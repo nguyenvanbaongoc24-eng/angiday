@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { createAuthHandlers, isProtectedPath, safeNext } from './auth-handlers';
+import { BetaGateError, createAuthHandlers, isProtectedPath, safeNext } from './auth-handlers';
 
 function setup(user: { id: string } | null = { id: 'verified-user' }) {
   const auth = { magic: vi.fn().mockResolvedValue(undefined), google: vi.fn().mockResolvedValue('https://auth.example.invalid/authorize'), exchange: vi.fn().mockResolvedValue(undefined), user: vi.fn().mockResolvedValue(user), signOut: vi.fn().mockResolvedValue(undefined), takeMagicSlot: vi.fn().mockResolvedValue(true), recentlyAuthenticated: vi.fn().mockResolvedValue(true) };
@@ -65,5 +65,21 @@ describe('auth API', () => {
     expect((await handlers.google(request)).status).toBe(403); expect(auth.google).not.toHaveBeenCalled();
     expect(safeNext('//evil.invalid')).toBe('/'); expect(safeNext('/\\evil.invalid')).toBe('/'); expect(safeNext('/settings')).toBe('/settings');
     expect(isProtectedPath('/app')).toBe(true); expect(isProtectedPath('/settings/profile')).toBe(true); expect(isProtectedPath('/s/fixture')).toBe(true); expect(isProtectedPath('/login')).toBe(false);
+  });
+  it('returns clear 403 Vietnamese messages and callback redirects for beta_full and beta_not_invited', async () => {
+    const { handlers, auth } = setup();
+    auth.magic.mockRejectedValueOnce(new BetaGateError('beta_full'));
+    const fullRes = await handlers.magic(post('/api/auth/magic-link', { email: 'user@example.invalid' }));
+    expect(fullRes.status).toBe(403);
+    expect(await fullRes.json()).toMatchObject({ code: 'beta_full' });
+
+    auth.magic.mockRejectedValueOnce(new BetaGateError('beta_not_invited'));
+    const notInvitedRes = await handlers.magic(post('/api/auth/magic-link', { email: 'user@example.invalid' }));
+    expect(notInvitedRes.status).toBe(403);
+    expect(await notInvitedRes.json()).toMatchObject({ code: 'beta_not_invited' });
+
+    const cbRes = await handlers.callback(new Request('http://localhost:3000/api/auth/callback?error_description=beta_not_invited'));
+    expect(cbRes.status).toBe(303);
+    expect(cbRes.headers.get('location')).toBe('http://localhost:3000/login?error=beta_not_invited');
   });
 });

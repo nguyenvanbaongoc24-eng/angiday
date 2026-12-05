@@ -1,4 +1,4 @@
-import { createAuthHandlers } from './auth-handlers';
+import { BetaGateError, createAuthHandlers, detectBetaGateCode } from './auth-handlers';
 import { createServiceClient, createUserClient, getAppOrigin } from './server-client';
 export function authHandlers() {
   const appOrigin = getAppOrigin();
@@ -7,9 +7,23 @@ export function authHandlers() {
     async client() {
       const client = await createUserClient();
       return {
-        async magic(email, callback) { const { error } = await client.auth.signInWithOtp({ email, options: { emailRedirectTo: callback, shouldCreateUser: true } }); if (error) throw new Error('Auth unavailable'); },
+        async magic(email, callback) {
+          const { error } = await client.auth.signInWithOtp({ email, options: { emailRedirectTo: callback, shouldCreateUser: true } });
+          if (error) {
+            const gate = detectBetaGateCode(error.message);
+            if (gate) throw new BetaGateError(gate);
+            throw new Error('Auth unavailable');
+          }
+        },
         async google(callback) { const { data, error } = await client.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: callback, skipBrowserRedirect: true } }); if (error || !data.url) throw new Error('Auth unavailable'); return data.url; },
-        async exchange(code) { const { error } = await client.auth.exchangeCodeForSession(code); if (error) throw new Error('Auth unavailable'); },
+        async exchange(code) {
+          const { error } = await client.auth.exchangeCodeForSession(code);
+          if (error) {
+            const gate = detectBetaGateCode(error.message);
+            if (gate) throw new BetaGateError(gate);
+            throw new Error('Auth unavailable');
+          }
+        },
         async user() { const { data, error } = await client.auth.getUser(); return error || !data.user ? null : { id: data.user.id }; },
         async takeMagicSlot() { const { data, error } = await client.rpc('take_magic_link_slot'); if (error || typeof data !== 'boolean') throw new Error('Auth unavailable'); return data; },
         async recentlyAuthenticated() { const { data, error } = await client.rpc('current_session_recent'); if (error || typeof data !== 'boolean') throw new Error('Auth unavailable'); return data; },
