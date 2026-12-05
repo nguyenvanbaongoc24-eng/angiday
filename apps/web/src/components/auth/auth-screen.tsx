@@ -38,7 +38,15 @@ export function AuthScreen({ service = localAuthService }: AuthScreenProps) {
   const searchParams = useSearchParams();
   const nextPath = sanitizeNextPath(searchParams.get('next'));
   const redirectedFromProtected = nextPath !== '/';
-  const hasCallbackError = searchParams.get('error') === 'auth';
+  const errorParam = searchParams.get('error');
+  const callbackErrorMessage =
+    errorParam === 'beta_full'
+      ? 'Bản thử nghiệm beta hiện đã đủ số lượng người dùng. Hẹn gặp bạn ở đợt mở tiếp theo!'
+      : errorParam === 'beta_not_invited'
+        ? 'Email này chưa nằm trong danh sách mời beta. Vui lòng liên hệ quản trị viên để nhận lời mời.'
+        : errorParam === 'auth'
+          ? 'Liên kết đăng nhập đã hết hạn hoặc không hợp lệ. Vui lòng yêu cầu liên kết mới.'
+          : null;
 
   const [session, setSession] = React.useState<AuthSession | null>(null);
   const [email, setEmail] = React.useState('');
@@ -129,12 +137,12 @@ export function AuthScreen({ service = localAuthService }: AuthScreenProps) {
           </p>
         </section>
 
-        {hasCallbackError && !session ? (
+        {callbackErrorMessage && !session ? (
           <div
             role="alert"
             className="rounded-xl border border-bad/40 bg-bad/10 px-4 py-3 text-xs text-fg"
           >
-            Liên kết đăng nhập đã hết hạn hoặc không hợp lệ. Vui lòng yêu cầu liên kết mới.
+            {callbackErrorMessage}
           </div>
         ) : null}
 
