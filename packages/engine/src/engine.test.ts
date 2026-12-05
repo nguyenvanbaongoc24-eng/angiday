@@ -74,4 +74,11 @@ describe('prototype engine', () => {
     delete ctx.temperatureC;
     expect(reasonsFor(result, ctx)[0]).toContain('35°C');
   });
+  it('drops dishes whose restaurant is in per-user blockedRestaurants list', () => {
+    const ctx = context({
+      dishes: [dish('a', { restaurant: { name: 'Quán Chặn', rating: 4.5, reviewCount: 100, distanceM: 300 } })],
+      settings: { avoid: [], window: 7, minRating: 4, minReviews: 50, blockedRestaurants: ['Quán Chặn'] },
+    });
+    expect(evaluate(ctx)[0]?.drop).toBe('Quán đã bị ẩn (2 lần không hài lòng)');
+  });
 });

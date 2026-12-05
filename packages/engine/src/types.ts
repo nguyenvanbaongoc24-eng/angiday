@@ -11,7 +11,7 @@ export interface Context {
   temperatureC?: number | null;
   /** Restaurant IDs excluded after the user's repeated negative feedback. */
   blacklistRestaurantIds?: readonly string[];
-  settings: { avoid: AvoidTag[]; window: 7 | 30; minRating: number; minReviews: number };
+  settings: { avoid: AvoidTag[]; window: 7 | 30; minRating: number; minReviews: number; blockedRestaurants?: string[] };
   history: { id: string; ago: number }[]; anchors: { home?: string; work?: string };
 }
 export interface EvalResult { d: Dish; score: number; drop: string | null; wb: number; lb: number }
