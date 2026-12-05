@@ -23,6 +23,7 @@ export function evaluate(ctx: Context): EvalResult[] {
     else if (ago !== null && ago < ctx.settings.window) drop = ago === 0 ? 'Vừa chọn hôm nay' : `Mới ăn ${ago} ngày trước`;
     else if (spot.rating < ctx.settings.minRating) drop = `Quán ${spot.rating.toFixed(1)}★, dưới ngưỡng ${ctx.settings.minRating.toFixed(1)}★`;
     else if (spot.reviewCount == null || spot.reviewCount < ctx.settings.minReviews) drop = 'Quán không đủ số đánh giá tối thiểu';
+    else if (spot.id && ctx.blacklistRestaurantIds?.includes(spot.id)) drop = 'Quán bạn đã không thích nhiều lần';
     const wb = weatherScores[ctx.weather][d.temp];
     const lb = ctx.lunar !== 'thuong' && d.veg ? 6 : 0;
     return { d, score: Math.max(1, 10 + wb + lb + (spot.rating - 4) * 4), drop, wb, lb };

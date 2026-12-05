@@ -30,7 +30,7 @@ export function repository(session: Session): SuggestionRepository {
     async load(userId, meal, day): Promise<SuggestionData> {
       if (userId !== session.id) throw new Error('Invalid user');
       const start = new Date(Date.parse(`${day}T00:00:00+07:00`) - 30 * 86_400_000).toISOString();
-      const [settings, mappings, anchors, dishes, restaurants, links, history, selections] = await Promise.all([
+      const [settings, mappings, anchors, dishes, restaurants, links, history, selections, blacklist] = await Promise.all([
         client.from('user_settings').select('avoid_tags,repeat_window,min_rating,min_reviews,location_consent_granted').eq('user_id', userId).maybeSingle(),
         client.from('meal_anchors').select('anchor_id').eq('user_id', userId).eq('meal', meal).maybeSingle(),
         fetchAllPages((from, to) => client.from('anchors').select('id,name,lat,lng').eq('user_id', userId).order('id').range(from, to)),
@@ -39,14 +39,16 @@ export function repository(session: Session): SuggestionRepository {
         fetchAllPages((from, to) => client.from('dish_restaurants').select('dish_id,restaurant_id').order('dish_id').order('restaurant_id').range(from, to)),
         fetchAllPages((from, to) => client.from('eat_history').select('dish_id,eaten_at').eq('user_id', userId).gte('eaten_at', start).order('eaten_at', { ascending: false }).order('id', { ascending: false }).range(from, to)),
         client.from('suggestions').select('dish_id,restaurant_id,seed').eq('user_id', userId).eq('meal', meal).eq('local_date', day).not('seed', 'is', null).order('created_at', { ascending: false }).order('id', { ascending: false }).limit(1).maybeSingle(),
+        client.from('feedback_blacklist').select('restaurant_id').eq('user_id', userId),
       ]);
-      if ([settings, mappings, selections].some(result => result.error)) throw new Error('Unable to load data');
+      if ([settings, mappings, selections, blacklist].some(result => result.error)) throw new Error('Unable to load data');
       const settingsRow = settings.data as SettingsRow | null, anchorRows = anchors as AnchorRow[];
       const anchor = anchorRows.find(a => a.id === mappings.data?.anchor_id);
       const selection = selections.data as SelectionRow | null;
       return {
         anchor: settingsRow?.location_consent_granted && anchor && anchor.lat !== null && anchor.lng !== null ? { name: anchor.name, lat: Number(anchor.lat), lng: Number(anchor.lng) } : null,
         settings: { avoid: settingsRow?.avoid_tags ?? [], window: settingsRow?.repeat_window ?? 7, minRating: Number(settingsRow?.min_rating ?? 4), minReviews: settingsRow?.min_reviews ?? DEFAULT_MIN_REVIEWS },
+        blacklistRestaurantIds: (blacklist.data as { restaurant_id: string }[] | null ?? []).map(row => row.restaurant_id),
         dishes: (dishes as DishRow[]).map(d => ({ id: d.id, name: d.name, meals: d.meals, temp: d.temp, veg: d.is_veg, avoid: d.avoid_tags })),
         restaurants: (restaurants as RestaurantRow[]).map(r => ({ id: r.id, name: r.name, rating: Number(r.rating), reviewCount: r.review_count, lat: r.lat === null ? null : Number(r.lat), lng: r.lng === null ? null : Number(r.lng), verified: !r.is_placeholder && !!r.verified_at, isPlaceholder: r.is_placeholder })),
         links: (links as LinkRow[]).map(l => ({ dishId: l.dish_id, restaurantId: l.restaurant_id })),

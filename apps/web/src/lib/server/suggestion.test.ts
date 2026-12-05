@@ -12,6 +12,11 @@ const sample = (): SuggestionData => ({
   links: [{ dishId: 'a', restaurantId: 'r1' }, { dishId: 'b', restaurantId: 'r2' }],
 });
 describe('suggestion service', () => {
+  it('skips a blacklisted restaurant and can select the next eligible restaurant', async () => {
+    const data = sample(); data.dishes = [data.dishes[0]]; data.links.push({ dishId: 'a', restaurantId: 'r2' }); data.blacklistRestaurantIds = ['r1'];
+    const service = createSuggestionService({ repository: { load: vi.fn().mockResolvedValue(data), save: vi.fn() }, weather: { get: vi.fn().mockResolvedValue({ weather: 'mat', temperature: 28, fallback: false }) }, now: () => new Date('2025-01-29T05:00:00Z') });
+    expect((await service.get('u', 'trua')).suggestion?.restaurant.id).toBe('r2');
+  });
   it('stores a shuffle under the verified user and returns it after reload', async () => {
     const data = sample();
     const repository: SuggestionRepository = { load: vi.fn().mockImplementation(async () => data), save: vi.fn().mockImplementation(async (_user, _meal, _day, selection) => { data.selection = selection; }) };

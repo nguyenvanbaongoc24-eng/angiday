@@ -6,6 +6,11 @@ const dish = (id: string, overrides: Partial<Dish> = {}): Dish => ({ id, name: i
 const context = (overrides: Partial<Context> = {}): Context => ({ dishes: [dish('a'), dish('b')], meal: 'trua', weather: 'mua', lunar: 'thuong', settings: { avoid: [], window: 7, minRating: 4, minReviews: DEFAULT_MIN_REVIEWS }, history: [], anchors: { home: 'Nhà', work: 'Công ty' }, ...overrides });
 
 describe('prototype engine', () => {
+  it('excludes restaurants on the supplied personal blacklist without changing other candidates', () => {
+    const ctx = context({ dishes: [dish('a', { restaurant: { id: 'blocked', name: 'A', rating: 4, reviewCount: 50, distanceM: 10 } }), dish('b', { restaurant: { id: 'ok', name: 'B', rating: 4, reviewCount: 50, distanceM: 10 } })], blacklistRestaurantIds: ['blocked'] });
+    expect(evaluate(ctx)[0].drop).toContain('không thích'); expect(evaluate(ctx)[1].drop).toBeNull();
+    expect(pick(ctx, 0).sel?.d.id).toBe('b');
+  });
   it('filters meal and applies hard filters in order', () => {
     const ctx = context({ lunar: 'mung1', dishes: [dish('excluded', { meals: ['sang'] }), dish('a', { avoid: ['vit'] })], settings: { avoid: ['vit'], window: 7, minRating: 4, minReviews: 50 }, history: [{ id: 'a', ago: 1 }] });
     expect(evaluate(ctx)).toHaveLength(1);

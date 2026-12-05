@@ -8,6 +8,7 @@ interface Selection { dishId: string; restaurantId: string; seed: number }
 export interface SuggestionData {
   anchor: { name: string; lat: number; lng: number } | null;
   settings: Context['settings']; history: Context['history']; dishes: DishData[];
+  blacklistRestaurantIds?: string[];
   restaurants: RestaurantData[]; links: { dishId: string; restaurantId: string }[]; selection: Selection | null;
 }
 export interface SuggestionRepository {
@@ -28,7 +29,7 @@ export function createSuggestionService({ repository, weather, now = () => new D
     const time = now(), day = localDay(time), data = await repository.load(userId, meal, day);
     if (!data.anchor) throw new SuggestionError('anchor_missing');
     const anchor = data.anchor, forecast = await weather.get(anchor.lat, anchor.lng), lunar = getLunarDay(time);
-    const available = data.restaurants.filter(r => (r.verified || r.isPlaceholder) && r.rating >= data.settings.minRating && r.reviewCount !== null && r.reviewCount >= data.settings.minReviews);
+    const available = data.restaurants.filter(r => !(data.blacklistRestaurantIds ?? []).includes(r.id) && (r.verified || r.isPlaceholder) && r.rating >= data.settings.minRating && r.reviewCount !== null && r.reviewCount >= data.settings.minReviews);
     const chosenRestaurants = new Map<string, RestaurantData>();
     const dishes: Dish[] = [];
     for (const dish of data.dishes) {
@@ -37,9 +38,9 @@ export function createSuggestionService({ repository, weather, now = () => new D
       candidates.sort((a, b) => Number(a.isPlaceholder) - Number(b.isPlaceholder) || (knownDistance(a) ?? Infinity) - (knownDistance(b) ?? Infinity) || a.id.localeCompare(b.id));
       const r = candidates[0]; if (!r) continue;
       chosenRestaurants.set(dish.id, r);
-      dishes.push({ ...dish, restaurant: { name: r.name, rating: r.rating, reviewCount: r.reviewCount, distanceM: knownDistance(r) } });
+      dishes.push({ ...dish, restaurant: { id: r.id, name: r.name, rating: r.rating, reviewCount: r.reviewCount, distanceM: knownDistance(r) } });
     }
-    const ctx: Context = { dishes, meal, weather: forecast.weather, temperatureC: forecast.temperature, lunar: lunar.day === 1 ? 'mung1' : lunar.day === 15 ? 'ram' : 'thuong', settings: data.settings, history: data.history, anchors: { home: anchor.name, work: anchor.name } };
+    const ctx: Context = { dishes, meal, weather: forecast.weather, temperatureC: forecast.temperature, lunar: lunar.day === 1 ? 'mung1' : lunar.day === 15 ? 'ram' : 'thuong', settings: data.settings, history: data.history, anchors: { home: anchor.name, work: anchor.name }, blacklistRestaurantIds: data.blacklistRestaurantIds };
     const defaultSeed = seedFor(`${userId}:${day}:${meal}`);
     const eligible = evaluate(ctx).filter(x => !x.drop);
     const existing = data.selection && eligible.find(x => x.d.id === data.selection!.dishId && chosenRestaurants.get(x.d.id)?.id === data.selection!.restaurantId);

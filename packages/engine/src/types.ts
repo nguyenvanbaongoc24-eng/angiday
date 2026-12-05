@@ -3,12 +3,14 @@ export type Weather = 'nong' | 'mua' | 'mat';
 export type Lunar = 'thuong' | 'mung1' | 'ram';
 export type DishTemperature = 'nong' | 'tt' | 'mat';
 export type AvoidTag = 'thitcho' | 'vit' | 'haisan' | 'cay' | 'noitang' | 'thitbo';
-export interface Restaurant { name: string; rating: number; reviewCount?: number | null; distanceM: number | null }
+export interface Restaurant { id?: string; name: string; rating: number; reviewCount?: number | null; distanceM: number | null }
 export interface Dish { id: string; name: string; meals: Meal[]; temp: DishTemperature; veg: boolean; avoid: AvoidTag[]; restaurant: Restaurant }
 export interface Context {
   dishes: Dish[]; meal: Meal; weather: Weather; lunar: Lunar;
   /** Undefined preserves prototype copy; null means actual temperature is unavailable. */
   temperatureC?: number | null;
+  /** Restaurant IDs excluded after the user's repeated negative feedback. */
+  blacklistRestaurantIds?: readonly string[];
   settings: { avoid: AvoidTag[]; window: 7 | 30; minRating: number; minReviews: number };
   history: { id: string; ago: number }[]; anchors: { home?: string; work?: string };
 }

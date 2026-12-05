@@ -1,0 +1,16 @@
+begin;
+select plan(6);
+insert into auth.users(id,aud,role) values ('a0000000-0000-0000-0000-000000000001','authenticated','authenticated'), ('a0000000-0000-0000-0000-000000000002','authenticated','authenticated');
+insert into public.feedback(user_id,restaurant_id,positive,reason) select 'a0000000-0000-0000-0000-000000000001',id,false,'taste' from public.restaurants limit 1;
+insert into public.feedback(user_id,restaurant_id,positive,reason) select 'a0000000-0000-0000-0000-000000000001',id,false,'price' from public.restaurants limit 1;
+insert into public.feedback(user_id,restaurant_id,positive,reason) select 'a0000000-0000-0000-0000-000000000002',id,true,null from public.restaurants limit 1;
+set local role authenticated;
+select set_config('request.jwt.claim.sub','a0000000-0000-0000-0000-000000000001',true);
+select is((select count(*)::integer from public.feedback),2,'RLS exposes only own feedback');
+select is((select count(*)::integer from public.feedback_blacklist),1,'two negative feedback entries blacklist the restaurant');
+select is((select negative_count::integer from public.feedback_restaurant_stats limit 1),2,'aggregate counts negative feedback');
+select is((select positive_count::integer from public.feedback_restaurant_stats limit 1),1,'aggregate counts positive feedback');
+select throws_ok($$insert into public.feedback(user_id,restaurant_id,positive,reason) select 'a0000000-0000-0000-0000-000000000002',id,false,'taste' from public.restaurants limit 1$$,'42501',null,'cannot forge another user feedback');
+select throws_ok($$insert into public.feedback(user_id,restaurant_id,positive,reason) select 'a0000000-0000-0000-0000-000000000001',id,false,'invalid' from public.restaurants limit 1$$,'23514',null,'invalid reason rejected');
+select * from finish();
+rollback;
