@@ -48,7 +48,31 @@ node apps/web/scripts/generate-vapid.mjs .vapid.local.env
 
 ---
 
-## Bước 4 — Đặt Secret trên Supabase (Vault & Edge Secrets)
+## Bước 4 — Bật Auth Hook (Giới hạn Beta theo email)
+
+> **Bắt buộc làm trên Supabase Cloud:** File `supabase/config.jsonc` chỉ áp dụng khi chạy local (`supabase start`), **không** tự động áp dụng lên Supabase Cloud. Nếu bỏ qua bước này, cổng kiểm tra danh sách mời và trần 50 người dùng sẽ không chạy.
+
+1. Vào **Supabase Dashboard → Authentication → Hooks → Before User Created**:
+   - Bật hook và chọn loại **Postgres Function**.
+   - Chọn schema `public` và hàm `before_user_created_beta_guard`.
+   - Bấm **Save**.
+2. Thêm người được mời beta trong **Supabase Dashboard → SQL Editor** (nhập email viết thường):
+   ```sql
+   insert into public.beta_invites (email)
+   values ('nguoi-dung@example.com');
+   ```
+3. Khi một người dùng xóa tài khoản và cần mời lại, đặt lại `used_at`:
+   ```sql
+   update public.beta_invites
+   set used_at = null
+   where email = 'nguoi-dung@example.com';
+   ```
+4. **Cảnh báo:** **KHÔNG đặt `require_invite = false`** trong bảng `public.beta_config` trong suốt giai đoạn closed beta để tránh mở đăng ký công khai và vượt hạn mức gói miễn phí.
+- **Kết quả mong đợi:** Thử đăng ký bằng email chưa có trong `public.beta_invites` sẽ bị từ chối với thông báo tiếng Việt trên `/login`; email đã thêm vào `public.beta_invites` đăng ký được và cột `used_at` được ghi nhận.
+
+---
+
+## Bước 5 — Đặt Secret trên Supabase (Vault & Edge Secrets)
 
 1. Tạo một chuỗi bí mật ngẫu nhiên ≥ 32 ký tự cho cron:
    ```bash
@@ -69,7 +93,7 @@ node apps/web/scripts/generate-vapid.mjs .vapid.local.env
 
 ---
 
-## Bước 5 — Build & Deploy Edge Function `scheduler`
+## Bước 6 — Build & Deploy Edge Function `scheduler`
 
 Build bundle trước (vì file `_shared/scheduler.generated.mjs` nằm trong `.gitignore`), sau đó deploy:
 ```bash
@@ -92,7 +116,7 @@ curl -i -X POST "https://<PROJECT_REF>.supabase.co/functions/v1/scheduler" \
 
 ---
 
-## Bước 6 — Bật lịch chạy `pg_cron` (chỉ làm sau khi Bước 4 & 5 đạt)
+## Bước 7 — Bật lịch chạy `pg_cron` (chỉ làm sau khi Bước 5 & 6 đạt)
 
 Chạy 1 lần trong **Supabase SQL Editor**:
 ```sql
@@ -113,7 +137,7 @@ limit 5;
 
 ---
 
-## Bước 7 — Nạp danh sách quán thật từ CSV lên Supabase Cloud
+## Bước 8 — Nạp danh sách quán thật từ CSV lên Supabase Cloud
 
 1. Điền danh sách quán đã kiểm chứng vào `data/restaurants.csv` (xem quy chuẩn tại [DATA_CURATION.md](DATA_CURATION.md), đặt `is_placeholder=false`).
 2. Kiểm tra hợp lệ và sinh file SQL upsert idempotent theo `slug`:
@@ -126,7 +150,7 @@ limit 5;
 
 ---
 
-## Bước 8 — Host ứng dụng web Next.js (xem `docs/HOSTING.md`)
+## Bước 9 — Host ứng dụng web Next.js (xem `docs/HOSTING.md`)
 
 1. Kết nối repo GitHub `angiday` vào **Vercel Hobby** (hoặc nền tảng đã chọn trong [HOSTING.md](HOSTING.md)), đặt Root Directory là `apps/web` (hoặc dùng lệnh monorepo `pnpm --filter @angiday/web build`).
 2. Cấu hình **5 biến môi trường** trên dashboard host:
@@ -144,7 +168,7 @@ limit 5;
 
 ---
 
-## Bước 9 — Kiểm tra trên điện thoại thật
+## Bước 10 — Kiểm tra trên điện thoại thật
 
 Thực hiện lần lượt theo:
 - [QA-CHECKLIST.md](QA-CHECKLIST.md) (cài PWA Android & iOS, đăng xuất/đổi tài khoản, xóa tài khoản)

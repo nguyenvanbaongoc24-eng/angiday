@@ -16,11 +16,9 @@ on conflict (id) do nothing;
 
 create table public.beta_invites (
   id uuid primary key default gen_random_uuid(),
-  email text unique check (email is null or email = lower(trim(email))),
-  invite_code text unique check (invite_code is null or char_length(invite_code) between 6 and 64),
+  email text not null unique check (email = lower(trim(email)) and email <> ''),
   used_at timestamptz,
-  created_at timestamptz not null default now(),
-  check (email is not null or invite_code is not null)
+  created_at timestamptz not null default now()
 );
 alter table public.beta_invites enable row level security;
 revoke all on public.beta_invites from public, anon, authenticated;
@@ -36,7 +34,6 @@ declare
   v_require_invite boolean;
   v_current_users bigint;
   v_email text;
-  v_code text;
   v_invite_id uuid;
 begin
   -- Serialize concurrent signups so the max_users cap cannot be raced.
@@ -62,15 +59,12 @@ begin
 
   if coalesce(v_require_invite, true) then
     v_email := lower(trim(coalesce(event->'user'->>'email', '')));
-    v_code := trim(coalesce(event->'user'->'user_metadata'->>'invite_code', ''));
 
     select id into v_invite_id
     from public.beta_invites
     where used_at is null
-      and (
-        (v_email <> '' and email = v_email)
-        or (v_code <> '' and invite_code = v_code)
-      )
+      and v_email <> ''
+      and email = v_email
     order by created_at asc
     limit 1
     for update;

@@ -28,17 +28,18 @@ select is(
   'email invite is marked used'
 );
 
--- Invite code in user_metadata is allowed once and rejected on reuse
-insert into public.beta_invites (invite_code) values ('ANGIDAY-2026');
+-- Consumed email invite cannot be reused until reset (e.g. after user deletion)
 select is(
-  (select public.before_user_created_beta_guard('{"user":{"email":"codeuser@example.com","user_metadata":{"invite_code":"ANGIDAY-2026"}}}'::jsonb)),
-  '{}'::jsonb,
-  'valid invite code is allowed'
-);
-select is(
-  (select public.before_user_created_beta_guard('{"user":{"email":"second@example.com","user_metadata":{"invite_code":"ANGIDAY-2026"}}}'::jsonb)->'error'->>'message'),
+  (select public.before_user_created_beta_guard('{"user":{"email":"invited@example.com"}}'::jsonb)->'error'->>'message'),
   'beta_not_invited',
-  'consumed invite code cannot be reused'
+  'consumed email invite cannot be reused'
+);
+
+update public.beta_invites set used_at = null where email = 'invited@example.com';
+select is(
+  (select public.before_user_created_beta_guard('{"user":{"email":"invited@example.com"}}'::jsonb)),
+  '{}'::jsonb,
+  'reset email invite can be used again'
 );
 
 -- Cap enforcement: when auth.users count reaches max_users, even invited user gets beta_full

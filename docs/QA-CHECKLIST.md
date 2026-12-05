@@ -69,3 +69,13 @@
 | 6.2 | (Kiểm tra phiên quá 15 phút) Dùng phiên đã đăng nhập hơn 15 phút, gõ `XOA` và nhấn **"Xóa vĩnh viễn tài khoản"**. | Máy chủ trả `403` (`reauth_required`); giao diện hiện khung cảnh báo **"Cần xác thực lại phiên đăng nhập"** kèm nút **"Đăng nhập lại để tiếp tục"** trỏ về `/login?next=%2Fsettings%23delete-account`; dữ liệu chưa bị xóa. |
 | 6.3 | Nhấn **"Đăng nhập lại để tiếp tục"**, đăng nhập lại tài khoản thử nghiệm (phiên mới < 15 phút), quay lại `/settings#delete-account`, gõ `XOA` và nhấn **"Xóa vĩnh viễn tài khoản"**. | `DELETE /api/account` trả `200`; giao diện hiện thông báo xanh **"Tài khoản và dữ liệu đã được xóa"**; dữ liệu cục bộ bị dọn sạch. |
 | 6.4 | Tải lại `/settings` và kiểm tra trong Supabase Dashboard (nếu có quyền). | Bị chuyển về `/login`; toàn bộ bản ghi của tài khoản thử nghiệm trong `profiles`, `user_settings`, `anchors`, `eat_history`, `suggestions`, `push_subscriptions` đã bị xóa sạch. |
+
+---
+
+## 7. Giới hạn đăng ký Beta theo email (Auth Hook)
+
+| Bước | Thao tác | Kết quả mong đợi |
+|---|---|---|
+| 7.1 | Thử đăng ký trên `/login` (Magic Link hoặc Google) bằng một email **chưa có** trong `public.beta_invites`. | Đăng ký bị từ chối; `/login` hiển thị rõ thông báo tiếng Việt *"Email này chưa nằm trong danh sách mời beta. Vui lòng liên hệ quản trị viên để nhận lời mời."* |
+| 7.2 | Thêm email thử nghiệm vào `public.beta_invites` (`insert into public.beta_invites (email) values ('...');`) rồi đăng ký lại trên `/login`. | Đăng ký thành công và vào được ứng dụng; trong `public.beta_invites`, dòng tương ứng có `used_at` khác `null`. |
+| 7.3 | Tạm đặt `max_users` bằng đúng số tài khoản hiện có trong `auth.users` (hoặc đạt trần 50), thêm một email mới vào `public.beta_invites`, rồi thử đăng ký bằng email đó. | Đăng ký bị từ chối dù đã có lời mời; `/login` hiển thị thông báo tiếng Việt *"Bản thử nghiệm beta hiện đã đủ số lượng người dùng..."* (sau kiểm thử nhớ đặt lại `max_users = 50`). |
