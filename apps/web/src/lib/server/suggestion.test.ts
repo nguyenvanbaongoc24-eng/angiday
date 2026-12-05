@@ -86,4 +86,10 @@ describe('suggestion service', () => {
     const service = createSuggestionService({ repository: { load: vi.fn().mockResolvedValue(data), save: vi.fn() }, weather: { get: vi.fn().mockResolvedValue({ weather: 'mat', temperature: null, fallback: true }) }, now: () => new Date('2025-01-29T05:00:00Z') });
     expect((await service.get('u', 'trua')).suggestion).toBeNull();
   });
+  it('excludes hidden restaurants even when they are the only candidates', async () => {
+    const data = sample();
+    data.restaurants = data.restaurants.map(r => ({ ...r, isHidden: true }));
+    const service = createSuggestionService({ repository: { load: vi.fn().mockResolvedValue(data), save: vi.fn() }, weather: { get: vi.fn().mockResolvedValue({ weather: 'mat', temperature: 28, fallback: false }) }, now: () => new Date('2025-01-29T05:00:00Z') });
+    expect((await service.get('u', 'trua')).suggestion).toBeNull();
+  });
 });
