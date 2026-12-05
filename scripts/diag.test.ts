@@ -87,4 +87,61 @@ describe('E3 pnpm diag read-only diagnostic report & secret redaction', () => {
     expect(report).not.toContain('owner-private@angiday.test');
     expect(report).not.toContain('sb_publishable_demo_key_12345');
   });
+
+  it('redacts secrets echoed inside smoke errors and strips URL credentials on valid and invalid URLs', async () => {
+    const vapid = makeVapidPair();
+    const serviceRole = 'sb_secret_ERROR_ECHO_999999';
+    const cronSecret = 'cafebabe'.repeat(8);
+    const throwingFetch = async () => {
+      throw new Error(
+        `Upstream failed with vapid=${vapid.privateKey} sr=${serviceRole} cron=${cronSecret} mail=leak@example.com`,
+      );
+    };
+
+    const validCredReport = await buildDiagnosticsReport({
+      root: process.cwd(),
+      nodeVersion: 'v22.14.0',
+      pnpmVersion: '11.25.0',
+      supabaseVersion: '2.22.0',
+      commit: 'abc1234',
+      branch: 'main',
+      dirty: false,
+      url: 'https://myuser:supersecretpass@angiday.vercel.app/path?token=xyz',
+      fetchImpl: throwingFetch,
+      env: {
+        NEXT_PUBLIC_SUPABASE_URL: 'https://demo.supabase.co',
+        NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_demo_key_12345',
+        NEXT_PUBLIC_APP_URL: 'https://angiday.vercel.app',
+        NEXT_PUBLIC_VAPID_PUBLIC_KEY: vapid.publicKey,
+        SUPABASE_SERVICE_ROLE_KEY: serviceRole,
+        VAPID_PRIVATE_KEY: vapid.privateKey,
+        VAPID_SUBJECT: 'mailto:owner@example.com',
+        ANGIDAY_CRON_SECRET: cronSecret,
+      },
+    });
+
+    expect(validCredReport).toContain('Smoke Deployed (https://angiday.vercel.app)');
+    expect(validCredReport).not.toContain('myuser');
+    expect(validCredReport).not.toContain('supersecretpass');
+    expect(validCredReport).not.toContain(vapid.privateKey);
+    expect(validCredReport).not.toContain(serviceRole);
+    expect(validCredReport).not.toContain(cronSecret);
+    expect(validCredReport).not.toContain('leak@example.com');
+
+    const invalidCredReport = await buildDiagnosticsReport({
+      root: process.cwd(),
+      nodeVersion: 'v22.14.0',
+      pnpmVersion: '11.25.0',
+      supabaseVersion: '2.22.0',
+      commit: 'abc1234',
+      branch: 'main',
+      dirty: false,
+      url: 'ftp://myuser:supersecretpass@localhost',
+      env: {},
+    });
+
+    expect(invalidCredReport).toContain('URL không hợp lệ');
+    expect(invalidCredReport).not.toContain('myuser');
+    expect(invalidCredReport).not.toContain('supersecretpass');
+  });
 });

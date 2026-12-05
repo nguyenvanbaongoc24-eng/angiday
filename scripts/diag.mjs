@@ -59,7 +59,11 @@ export function redactSensitiveText(input, knownSecrets = []) {
     out = out.split(secret).join('[REDACTED]');
   }
 
-  // 2. Pattern-based scrubbing (emails, JWTs, bearer tokens, provider keys, long hex)
+  // 2. Pattern-based scrubbing (URL credentials, emails, JWTs, bearer tokens, provider keys, long hex)
+  out = out.replace(
+    /([a-z][a-z0-9+.-]*:\/\/)([^/\s:@]+:[^/\s@]+)@/gi,
+    '$1[REDACTED_CREDENTIALS]@',
+  );
   out = out.replace(
     /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g,
     '[REDACTED_EMAIL]',
@@ -137,21 +141,35 @@ export async function buildDiagnosticsReport(options = {}) {
   ];
 
   if (options.url) {
-    let safeOrigin = '[URL không hợp lệ]';
+    let safeOrigin = null;
     try {
-      safeOrigin = new URL(options.url).origin;
-    } catch {
-      // handled below
-    }
-    lines.push('', `--- 3. Kết quả Smoke Deployed (${safeOrigin}) ---`);
-    try {
-      const smoke = await runSmokeChecks(options.url, options.fetchImpl);
-      for (const item of smoke.results) {
-        lines.push(`${item.ok ? '[ĐẠT]' : '[LỖI]'} ${item.label}: ${item.detail}`);
+      const parsed = new URL(options.url);
+      if (parsed.protocol === 'https:' || parsed.protocol === 'http:') {
+        safeOrigin = parsed.origin;
       }
-      lines.push(`Tổng kết smoke: ${smoke.passed}/${smoke.total} đạt.`);
-    } catch (err) {
-      lines.push(`[LỖI] Không chạy được smoke: ${err instanceof Error ? err.message : String(err)}`);
+    } catch {
+      safeOrigin = null;
+    }
+
+    if (!safeOrigin) {
+      lines.push(
+        '',
+        '--- 3. Kết quả Smoke Deployed ---',
+        '[LỖI] URL không hợp lệ (chỉ chấp nhận http:// hoặc https://).',
+      );
+    } else {
+      lines.push('', `--- 3. Kết quả Smoke Deployed (${safeOrigin}) ---`);
+      try {
+        const smoke = await runSmokeChecks(safeOrigin, options.fetchImpl);
+        for (const item of smoke.results) {
+          lines.push(`${item.ok ? '[ĐẠT]' : '[LỖI]'} ${item.label}: ${item.detail}`);
+        }
+        lines.push(`Tổng kết smoke: ${smoke.passed}/${smoke.total} đạt.`);
+      } catch (err) {
+        lines.push(
+          `[LỖI] Không chạy được smoke: ${err instanceof Error ? err.message : String(err)}`,
+        );
+      }
     }
   } else {
     lines.push(
@@ -189,7 +207,8 @@ if (
   import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href
 ) {
   runCli().catch((err) => {
-    console.error(`[LỖI] ${err instanceof Error ? err.message : String(err)}`);
+    const msg = redactSensitiveText(err instanceof Error ? err.message : String(err));
+    console.error(`[LỖI] ${msg}`);
     process.exit(1);
   });
 }
