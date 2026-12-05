@@ -19,9 +19,11 @@ Cập nhật: **2026-12-05** · Toàn bộ mã nguồn vận hành trên **gói 
   - Nút 👍/👎 + API `/api/feedback` + pgTAP RLS.
   - Đo chỉ số beta tối giản (chỉ lưu dấu thời gian `opened_at` khi mở `/s/{id}` và `directions_clicked_at` khi bấm chỉ đường qua `POST /api/suggestion/event`, không thu thêm dữ liệu cá nhân, không dùng analytics bên ngoài), kèm truy vấn SQL cho cả 4 chỉ số mục 10 `MASTER_PLAN.md` trong [OPERATIONS.md](OPERATIONS.md) và 9 assertions pgTAP.
   - Bộ công cụ dữ liệu quán (`pnpm data:check`, `scripts/osm-candidates.mjs`, `pnpm data:sql` sinh SQL upsert idempotent theo `restaurants.slug`, và `pnpm data:sql --remove-placeholders` gỡ/ẩn an toàn quán minh họa với cột `is_hidden` được lọc ở cả engine, web API và scheduler + 6 assertions pgTAP).
-- **Bộ công cụ tự động hóa vận hành & bàn giao pháp lý (`D1–D6`, PR #49–#54):**
-  - [DEPLOY_RUNBOOK.md](DEPLOY_RUNBOOK.md): hướng dẫn từng bước `M1 → M7` có lệnh copy-paste, kết quả mong đợi, kiểm tra, quay lui và bảng xử lý 6 lỗi thường gặp (không chứa secret).
+- **Bộ công cụ tự động hóa vận hành & bàn giao pháp lý (`D1–D6`, `E1–E3`, PR #49–#58):**
+  - [DEPLOY_RUNBOOK.md](DEPLOY_RUNBOOK.md): hướng dẫn từng bước `M0 → M7` không vòng phụ thuộc (M0 tạo Vercel trước để lấy `<APP_DOMAIN>`, M2 nêu giới hạn SMTP mặc định của Supabase + so sánh Resend Free/Brevo Free + Google OAuth là đường chính cho beta, M5 dùng `read -s`/`Read-Host` không lộ secret trên dòng lệnh), có kết quả mong đợi, kiểm tra, quay lui và bảng xử lý lỗi.
+  - Giao diện `/login` (`E2`): nút **"Tiếp tục với Google (Khuyên dùng)"** nổi bật ở vị trí chính trên Magic Link; lỗi gửi email/SMTP hiển thị thông báo tiếng Việt rõ ràng gợi ý dùng Google (không chạm `auth-handlers.ts`).
   - `pnpm preflight`: kiểm tra trước deploy (tên biến môi trường không in secret, ghép cặp mật mã P-256 VAPID, thứ tự migration, Supabase CLI ≥ 2.0, `data:check`, rà soát `TODO(legal)` lọt ngoài vùng đánh dấu).
+  - `pnpm diag`: báo cáo chẩn đoán chỉ đọc (phiên bản Node/pnpm/Supabase CLI, commit, trạng thái `CÓ`/`KHÔNG` của biến môi trường, `preflight`, `smoke:deployed` tùy chọn), tự động che email, token, khóa bí mật và thông tin đăng nhập URL.
   - `pnpm beta:invites -- add/reset`: sinh SQL offline mời/đặt lại email beta an toàn (chống SQL injection, loại trùng, không cần secret).
   - `pnpm measure:delivery`: xuất SQL chỉ đọc từ [OPERATIONS.md](OPERATIONS.md) kèm mẫu bảng ghi M7 và hướng dẫn tính ngưỡng đạt ±5 phút (`≥ 95%`, tối thiểu 20 lượt gửi thật).
   - `pnpm data:next`: theo dõi tiến độ `x/80` quán thật cho `M8`, liệt kê dòng thiếu cột/lỗi tọa độ/trùng lặp/quá hạn (chỉ đọc, không tự điền hay gọi Google Places) + quy trình 5 phút/quán trong [DATA_CURATION.md](DATA_CURATION.md).
@@ -36,8 +38,8 @@ Cập nhật: **2026-12-05** · Toàn bộ mã nguồn vận hành trên **gói 
 
 ## 2. Việc Chủ dự án cần làm tiếp theo
 
-1. **Thiết lập Cloud & Secret theo đúng thứ tự `M1 → M7` trong [DEPLOY_RUNBOOK.md](DEPLOY_RUNBOOK.md) (và [SETUP.md](SETUP.md)):**
-   - Chạy `pnpm preflight` trước khi deploy để xác nhận đủ biến, khớp cặp VAPID, thứ tự migration và `data:check`.
+1. **Thiết lập Cloud & Secret theo đúng thứ tự `M0 → M7` trong [DEPLOY_RUNBOOK.md](DEPLOY_RUNBOOK.md) (và [SETUP.md](SETUP.md)):**
+   - Chạy `pnpm preflight` trước khi deploy (và nếu gặp lỗi, chạy `pnpm diag` rồi dán kết quả để chẩn đoán).
    - Tạo Supabase Cloud Free → `supabase db push` → sinh VAPID → cấu hình Google OAuth → **bật Auth Hook `before_user_created_beta_guard` trên Dashboard** và sinh SQL mời bằng `pnpm beta:invites -- add ...` → đặt 4 Edge Secrets & 2 Vault Secrets → `build:edge` & deploy Edge Function `scheduler` → bật `pg_cron`.
    - Host web Next.js lên **Vercel Hobby** (xem [HOSTING.md](HOSTING.md)) → chạy `pnpm smoke:deployed https://<domain>`.
 2. **Kiểm thử thực địa M7 trên thiết bị thật:** Chạy [QA-CHECKLIST.md](QA-CHECKLIST.md), [PUSH_DEVICE_CHECKLIST.md](PUSH_DEVICE_CHECKLIST.md), và `pnpm measure:delivery` để ghi nhận ≥ 20 lượt gửi thật (Android Chrome + iOS 16.4+ PWA) và đối chiếu ngưỡng ±5 phút (`≥ 95%`).
