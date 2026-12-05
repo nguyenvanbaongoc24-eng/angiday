@@ -30,6 +30,8 @@ node apps/web/scripts/generate-vapid.mjs .vapid.local.env
 ```
 - **Kết quả mong đợi:** Tạo file `.vapid.local.env` (quyền `0600`) chứa `NEXT_PUBLIC_VAPID_PUBLIC_KEY` (công khai) và `VAPID_PRIVATE_KEY` (bí mật). Đặt thêm `VAPID_SUBJECT=mailto:<email-của-bạn>`. Xóa file tạm sau khi đã nhập vào nhà cung cấp.
 
+`POST /api/push/subscribe` và `DELETE /api/push/subscribe` chỉ dùng được sau khi đăng nhập; trình duyệt gửi subscription JSON và không được ghi endpoint/khóa vào log. Xem hợp đồng đầy đủ tại [API.md](API.md) và checklist thiết bị thật tại [PUSH_DEVICE_CHECKLIST.md](PUSH_DEVICE_CHECKLIST.md).
+
 ---
 
 ## Bước 3 — Cấu hình Google OAuth & Supabase Auth URLs
