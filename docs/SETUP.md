@@ -56,12 +56,12 @@ node apps/web/scripts/generate-vapid.mjs .vapid.local.env
    - Bật hook và chọn loại **Postgres Function**.
    - Chọn schema `public` và hàm `before_user_created_beta_guard`.
    - Bấm **Save**.
-2. Thêm người được mời beta trong **Supabase Dashboard → SQL Editor** (nhập email viết thường):
+2. Thêm người được mời beta trong **Supabase Dashboard → SQL Editor** (có thể sinh sẵn câu SQL an toàn bằng lệnh offline `pnpm beta:invites -- add a@x.com b@y.com`, không cần secret hay kết nối DB):
    ```sql
    insert into public.beta_invites (email)
    values ('nguoi-dung@example.com');
    ```
-3. Khi một người dùng xóa tài khoản và cần mời lại, đặt lại `used_at`:
+3. Khi một người dùng xóa tài khoản và cần mời lại, đặt lại `used_at` (hoặc sinh SQL bằng `pnpm beta:invites -- reset nguoi-dung@example.com`):
    ```sql
    update public.beta_invites
    set used_at = null
