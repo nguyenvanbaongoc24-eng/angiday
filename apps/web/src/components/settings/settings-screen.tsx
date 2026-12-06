@@ -72,12 +72,14 @@ export function SettingsScreen({
   const [bundle, setBundle] = React.useState<SettingsBundle>(
     DEFAULT_SETTINGS_BUNDLE,
   );
+  const [loading, setLoading] = React.useState(true);
   const [saving, setSaving] = React.useState(false);
   const [saveError, setSaveError] = React.useState<string | null>(null);
   const toast = useToast();
 
   React.useEffect(() => {
     let active = true;
+    setLoading(true);
     repository
       .loadAsync()
       .then((loaded) => {
@@ -85,6 +87,9 @@ export function SettingsScreen({
       })
       .catch(() => {
         // Keep defaults if loading fails.
+      })
+      .finally(() => {
+        if (active) setLoading(false);
       });
     return () => {
       active = false;
@@ -213,7 +218,7 @@ export function SettingsScreen({
         <header className="flex flex-wrap items-center justify-between gap-3">
           <Link
             href="/"
-            className="inline-flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-sm font-medium text-muted transition-colors hover:text-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+            className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg px-2 py-2 text-sm font-medium text-muted transition-colors hover:text-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
           >
             <ArrowLeft className="h-4 w-4" aria-hidden="true" />
             Trang chủ
@@ -221,14 +226,14 @@ export function SettingsScreen({
           <div className="flex flex-wrap items-center gap-2">
             <Link
               href="/onboarding"
-              className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-line bg-surface-2 px-3 py-1.5 text-xs font-semibold text-fg transition-colors hover:border-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-line bg-surface-2 px-3 py-2 text-xs font-semibold text-fg transition-colors hover:border-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
             >
               <Sparkles className="h-3.5 w-3.5 text-accent" aria-hidden="true" />
               Thiết lập 4 bước
             </Link>
             <Link
               href="/install"
-              className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-line bg-surface-2 px-3 py-1.5 text-xs font-semibold text-fg transition-colors hover:border-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-line bg-surface-2 px-3 py-2 text-xs font-semibold text-fg transition-colors hover:border-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
             >
               <Smartphone
                 className="h-3.5 w-3.5 text-accent"
@@ -257,7 +262,28 @@ export function SettingsScreen({
         </section>
 
         <main className="flex flex-col gap-5">
-          {/* Meal times */}
+          {loading ? (
+            <div
+              role="status"
+              aria-busy="true"
+              aria-live="polite"
+              data-testid="settings-loading-skeleton"
+              className="flex flex-col gap-5"
+            >
+              <span className="sr-only">Đang tải cài đặt cá nhân…</span>
+              {[1, 2, 3].map((block) => (
+                <Card key={block} className="overflow-hidden">
+                  <CardContent className="space-y-3 py-5">
+                    <div className="h-5 w-44 animate-pulse rounded-lg bg-surface-2 motion-reduce:animate-none" />
+                    <div className="h-11 w-full animate-pulse rounded-xl bg-surface-2 motion-reduce:animate-none" />
+                    <div className="h-11 w-2/3 animate-pulse rounded-xl bg-surface-2 motion-reduce:animate-none" />
+                  </CardContent>
+                </Card>
+              ))}
+            </div>
+          ) : (
+            <>
+              {/* Meal times */}
           <Card>
             <CardHeader>
               <CardTitle className="text-base">Giờ ăn &amp; nhắc trước</CardTitle>
@@ -562,6 +588,8 @@ export function SettingsScreen({
               {saving ? 'Đang lưu…' : 'Lưu cài đặt'}
             </Button>
           </div>
+            </>
+          )}
 
           {footerSlot}
         </main>

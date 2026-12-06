@@ -169,7 +169,7 @@ export function InstallGuide({
                   ? 'Trên iOS 16.4+, Apple yêu cầu thêm ứng dụng vào Màn hình chính trước khi bật thông báo.'
                   : effectiveState === 'ios-other-browser'
                     ? 'Trình duyệt hiện tại trên iOS chưa hỗ trợ thêm trực tiếp ứng dụng web. Hãy mở liên kết này bằng Safari.'
-                    : 'Cài Angiday để mở nhanh như ứng dụng gốc và nhận gợi ý món trước giờ ăn 30 phút.'}
+                    : 'Cài Angiday để mở nhanh như ứng dụng gốc và nhận gợi ý món trước mỗi bữa theo giờ bạn chọn.'}
             </p>
           </div>
           <span className="shrink-0 rounded-full border border-line bg-surface-2 px-2.5 py-1 text-xs font-medium text-muted">

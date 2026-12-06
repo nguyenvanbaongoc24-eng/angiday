@@ -57,10 +57,10 @@ const WINDOW_OPTIONS: SegmentedOption<'7' | '30'>[] = [
 ];
 
 const STEP_META = [
-  { id: 1, title: 'Món cần kiêng', icon: UtensilsCrossed },
-  { id: 2, title: 'Giờ ăn & nhắc trước', icon: Clock3 },
-  { id: 3, title: 'Điểm neo & vị trí', icon: MapPin },
-  { id: 4, title: 'Chu kỳ tránh lặp', icon: Repeat },
+  { id: 1, shortLabel: 'Kiêng', title: 'Món cần kiêng', icon: UtensilsCrossed },
+  { id: 2, shortLabel: 'Giờ ăn', title: 'Giờ ăn & nhắc trước', icon: Clock3 },
+  { id: 3, shortLabel: 'Vị trí', title: 'Điểm neo & vị trí', icon: MapPin },
+  { id: 4, shortLabel: 'Xong', title: 'Chu kỳ tránh lặp', icon: Repeat },
 ] as const;
 
 export interface OnboardingWizardProps {
@@ -225,11 +225,11 @@ export function OnboardingWizard({
                     }`}
                   />
                   <span
-                    className={`block truncate text-[11px] font-medium ${
+                    className={`block text-xs font-medium ${
                       active ? 'text-fg' : 'text-muted'
                     }`}
                   >
-                    {item.id}. {item.title}
+                    {item.id}. {item.shortLabel}
                   </span>
                 </li>
               );

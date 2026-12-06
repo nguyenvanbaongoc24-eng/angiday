@@ -14,8 +14,27 @@ interface RawNominatimItem {
   lon?: string;
 }
 
+/**
+ * Bounding box covering Ho Chi Minh City (left/lon_min, top/lat_max, right/lon_max, bottom/lat_min).
+ */
+export const HCMC_VIEWBOX = '106.356,11.160,107.026,10.376';
+
+const HCMC_CONTEXT_RE =
+  /(hồ chí minh|ho chi minh|tp\.?\s*hcm|tphcm|\bhcm\b|sài gòn|sai gon)/i;
+
 const MIN_INTERVAL_MS = 1100;
 let lastRequestAt = 0;
+
+/**
+ * Appends Ho Chi Minh City context when the user enters a short street/ward name
+ * without mentioning the city, keeping searches scoped to TP.HCM.
+ */
+export function buildNominatimQuery(rawQuery: string): string {
+  const trimmed = rawQuery.trim();
+  if (!trimmed) return '';
+  if (HCMC_CONTEXT_RE.test(trimmed)) return trimmed;
+  return `${trimmed}, TP. Hồ Chí Minh`;
+}
 
 export function parseNominatimResults(payload: unknown): NominatimPlace[] {
   if (!Array.isArray(payload)) return [];
@@ -43,10 +62,13 @@ export function parseNominatimResults(payload: unknown): NominatimPlace[] {
 }
 
 /**
- * Geocodes a Vietnamese address via OpenStreetMap Nominatim.
+ * Geocodes a Ho Chi Minh City address via OpenStreetMap Nominatim.
  * Complies with Nominatim Usage Policy:
  * - Only triggered explicitly by user action (never auto-searched per keystroke).
- * - Client-side rate limit >= 1.1s between requests.
+ * - Client-side rate limit / debounce >= 1.1s between requests.
+ * - Scoped to TP.HCM via `viewbox` + `bounded=1` and auto-appended HCMC context.
+ * - Uses browser-native Referer (`strict-origin-when-cross-origin`) instead of forbidden
+ *   CORS User-Agent header overrides in browser fetch.
  * - Coordinates immediately rounded to 3 decimal places.
  */
 export async function searchNominatim(
@@ -64,9 +86,11 @@ export async function searchNominatim(
   lastRequestAt = Date.now();
 
   const params = new URLSearchParams({
-    q: trimmed,
+    q: buildNominatimQuery(trimmed),
     format: 'jsonv2',
     countrycodes: 'vn',
+    viewbox: HCMC_VIEWBOX,
+    bounded: '1',
     limit: '5',
     addressdetails: '0',
   });
@@ -74,6 +98,7 @@ export async function searchNominatim(
   const response = await fetchImpl(
     `https://nominatim.openstreetmap.org/search?${params.toString()}`,
     {
+      referrerPolicy: 'strict-origin-when-cross-origin',
       headers: {
         Accept: 'application/json',
         'Accept-Language': 'vi',

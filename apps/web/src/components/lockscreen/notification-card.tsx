@@ -191,7 +191,7 @@ export function NotificationCard({
                 color: theme.btnFg,
                 borderRadius: `${buttonRadius}px`,
               }}
-              className="inline-flex min-h-9 flex-1 items-center justify-center px-2 py-2 text-center text-xs font-bold no-underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+              className="inline-flex min-h-[44px] flex-1 items-center justify-center px-2 py-2 text-center text-xs font-bold no-underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
             >
               Google Maps
             </a>
@@ -204,7 +204,7 @@ export function NotificationCard({
                 color: theme.btn2Fg,
                 borderRadius: `${buttonRadius}px`,
               }}
-              className="inline-flex min-h-9 flex-1 items-center justify-center px-2 py-2 text-center text-xs font-bold no-underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+              className="inline-flex min-h-[44px] flex-1 items-center justify-center px-2 py-2 text-center text-xs font-bold no-underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
             >
               Apple Maps
             </a>
@@ -216,7 +216,7 @@ export function NotificationCard({
               color: theme.muted,
               borderRadius: `${buttonRadius}px`,
             }}
-            className="inline-flex min-h-9 flex-1 items-center justify-center px-2.5 py-2 text-center text-[11px] font-medium"
+            className="inline-flex min-h-[44px] flex-1 items-center justify-center px-2.5 py-2 text-center text-[11px] font-medium"
           >
             Đang xác minh vị trí quán
           </span>
@@ -231,7 +231,7 @@ export function NotificationCard({
               color: theme.btn2Fg,
               borderRadius: `${buttonRadius}px`,
             }}
-            className="inline-flex min-h-9 w-10 shrink-0 cursor-pointer items-center justify-center focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+            className="inline-flex min-h-[44px] w-11 shrink-0 cursor-pointer items-center justify-center focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
           >
             <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
           </button>
