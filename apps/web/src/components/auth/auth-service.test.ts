@@ -68,6 +68,25 @@ describe('auth contract & createAuthService (A4.4 connected to C2.1)', () => {
     });
   });
 
+  it('still calls POST /api/auth/signout when push unsubscribe hangs (e.g. blocked service worker)', async () => {
+    const fetchMock = vi.fn().mockResolvedValueOnce(
+      new Response(JSON.stringify({ ok: true }), { status: 200 }),
+    );
+    const hangingPush = {
+      getCurrentSubscription: vi.fn(),
+      subscribe: vi.fn(),
+      unsubscribe: vi.fn(() => new Promise<never>(() => {})),
+      resyncForCurrentUser: vi.fn(),
+    };
+    const service = createAuthService(fetchMock, hangingPush, 20);
+
+    expect(await service.signOut()).toEqual({ ok: true });
+    expect(fetchMock).toHaveBeenCalledWith(
+      '/api/auth/signout',
+      expect.objectContaining({ method: 'POST' }),
+    );
+  });
+
   it('sanitizes next redirect paths against open redirects and loops', () => {
     expect(sanitizeNextPath('/settings')).toBe('/settings');
     expect(sanitizeNextPath('/onboarding')).toBe('/onboarding');

@@ -42,6 +42,7 @@ function clearStoredSession(): void {
 export function createAuthService(
   fetchImpl: typeof fetch = fetch,
   pushService: PushSubscriptionService = defaultPushSubscriptionService,
+  pushUnsubscribeTimeoutMs = 1500,
 ): AuthService {
   return {
     getSession(): AuthSession | null {
@@ -132,10 +133,20 @@ export function createAuthService(
     async signOut(): Promise<{ ok: boolean; errorMessage?: string }> {
       // Unsubscribe Web Push while the session is still valid so the server removes
       // this device from the signing-out user's push_subscriptions (A4.3).
+      // Guard with a bounded timeout so private browsing or blocked service workers
+      // cannot hang sign-out forever waiting on `navigator.serviceWorker.ready`.
+      let timer: ReturnType<typeof setTimeout> | undefined;
       try {
-        await pushService.unsubscribe();
+        await Promise.race([
+          pushService.unsubscribe(),
+          new Promise<void>((resolve) => {
+            timer = setTimeout(resolve, pushUnsubscribeTimeoutMs);
+          }),
+        ]);
       } catch {
         // Non-blocking: still proceed with signing out.
+      } finally {
+        if (timer !== undefined) clearTimeout(timer);
       }
 
       try {

@@ -461,4 +461,57 @@ test.describe('F2 Home screen connected to real suggestion APIs', () => {
     await expect(page.getByTestId('current-suggestion')).toBeVisible();
     await expect(page).toHaveURL(/\/$/);
   });
+
+  test('F5: Home header shows account link & sign-out when logged in (calls POST /api/auth/signout) and login link when signed out', async ({
+    page,
+    context,
+  }) => {
+    // 1. Unauthenticated: shows Đăng nhập, hides Tài khoản & Đăng xuất
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto('/', { waitUntil: 'domcontentloaded' });
+    await expect(page.getByTestId('header-login-link')).toBeVisible();
+    await expect(page.getByTestId('header-account-link')).toHaveCount(0);
+    await expect(page.getByTestId('header-signout-button')).toHaveCount(0);
+
+    // 2. Authenticated: hides Đăng nhập, shows Tài khoản (/settings) & Đăng xuất
+    await setMockSupabaseSession(context, HOME_API_SESSION);
+    await page.route('**/api/settings', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify(COMPLETED_SETTINGS_PAYLOAD),
+      });
+    });
+    await page.route('**/api/suggestion?*', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify(VERIFIED_SUGGESTION),
+      });
+    });
+
+    await page.goto('/', { waitUntil: 'domcontentloaded' });
+    await expect(page.getByTestId('current-suggestion')).toBeVisible();
+    await expect(page.getByTestId('header-login-link')).toHaveCount(0);
+    await expect(page.getByTestId('header-account-link')).toHaveAttribute(
+      'href',
+      '/settings',
+    );
+    const signOutBtn = page.getByTestId('header-signout-button');
+    await expect(signOutBtn).toBeVisible();
+
+    // 3. Clicking Đăng xuất calls real POST /api/auth/signout and switches header back to Đăng nhập
+    const signOutResPromise = page.waitForResponse(
+      (res) =>
+        res.url().includes('/api/auth/signout') &&
+        res.request().method() === 'POST',
+    );
+    await signOutBtn.click();
+    const signOutRes = await signOutResPromise;
+    expect(signOutRes.status()).toBe(200);
+
+    await expect(page.getByTestId('header-login-link')).toBeVisible();
+    await expect(page.getByTestId('header-signout-button')).toHaveCount(0);
+    await expect(page.getByTestId('demo-mode-banner')).toBeVisible();
+  });
 });
