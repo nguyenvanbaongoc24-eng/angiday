@@ -20,10 +20,10 @@ const buttonVariants = cva(
           'border border-bad/40 bg-bad/15 text-bad hover:bg-bad/25',
       },
       size: {
-        sm: 'min-h-9 px-3 py-2 text-xs',
-        md: 'min-h-[42px] px-4 py-2.5 text-[13px]',
+        sm: 'min-h-[44px] px-3.5 py-2.5 text-xs',
+        md: 'min-h-[44px] px-4 py-2.5 text-[13px]',
         lg: 'min-h-12 px-5 py-3 text-sm',
-        icon: 'min-h-[42px] min-w-[42px] p-2',
+        icon: 'min-h-[44px] min-w-[44px] p-2',
       },
     },
     defaultVariants: {

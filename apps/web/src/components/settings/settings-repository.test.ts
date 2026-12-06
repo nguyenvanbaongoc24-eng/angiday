@@ -1,5 +1,10 @@
 import { describe, expect, it, vi } from 'vitest';
-import { parseNominatimResults } from './nominatim';
+import {
+  HCMC_VIEWBOX,
+  buildNominatimQuery,
+  parseNominatimResults,
+  searchNominatim,
+} from './nominatim';
 import {
   DEFAULT_SETTINGS_BUNDLE,
   SettingsApiError,
@@ -91,6 +96,47 @@ describe('settings privacy, Nominatim & A4.2 remote API integration', () => {
         lng: 106.698,
       },
     ]);
+  });
+
+  it('scopes Nominatim queries to TP.HCM with viewbox, bounded=1, and referrerPolicy', async () => {
+    expect(buildNominatimQuery('123 Nguyễn Huệ, Quận 1')).toBe(
+      '123 Nguyễn Huệ, Quận 1, TP. Hồ Chí Minh',
+    );
+    expect(buildNominatimQuery('Chợ Bến Thành, TP.HCM')).toBe(
+      'Chợ Bến Thành, TP.HCM',
+    );
+    expect(buildNominatimQuery('Quận 3, Hồ Chí Minh')).toBe(
+      'Quận 3, Hồ Chí Minh',
+    );
+
+    const fetchMock = vi.fn(async () =>
+      new Response(
+        JSON.stringify([
+          {
+            place_id: 77,
+            display_name: '123 Nguyễn Huệ, Quận 1, TP.HCM',
+            lat: '10.7745',
+            lon: '106.7034',
+          },
+        ]),
+        { status: 200 },
+      ),
+    );
+    const results = await searchNominatim('123 Nguyễn Huệ', fetchMock);
+    expect(results).toHaveLength(1);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const [rawUrl, init] = fetchMock.mock.calls[0] as unknown as [
+      string,
+      RequestInit,
+    ];
+    const parsedUrl = new URL(rawUrl);
+    expect(parsedUrl.searchParams.get('q')).toBe(
+      '123 Nguyễn Huệ, TP. Hồ Chí Minh',
+    );
+    expect(parsedUrl.searchParams.get('viewbox')).toBe(HCMC_VIEWBOX);
+    expect(parsedUrl.searchParams.get('bounded')).toBe('1');
+    expect(parsedUrl.searchParams.get('countrycodes')).toBe('vn');
+    expect(init.referrerPolicy).toBe('strict-origin-when-cross-origin');
   });
 
   it('loads settings, anchors, and meal-anchors then saves strictly sequentially (settings -> anchors -> meal-anchors)', async () => {

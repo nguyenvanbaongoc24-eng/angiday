@@ -11,10 +11,16 @@ import {
   RefreshCw,
   ShieldCheck,
 } from 'lucide-react';
+import {
+  DEFAULT_SETTINGS_BUNDLE,
+  type LeadMinutes,
+} from '../settings/settings-contract';
+import { settingsRepository } from '../settings/settings-repository';
 import { Button, Card, CardContent, CardHeader, CardTitle, Toast, useToast } from '../ui';
 import {
   defaultPushSubscriptionService,
   type PushSubscriptionService,
+  type PushSyncResult,
 } from './push-subscription-service';
 import {
   type NotificationPermissionState,
@@ -31,29 +37,27 @@ export interface NotificationPermissionCardProps {
   onPermissionGranted?: () => void;
   /** Injectable Web Push subscription service behind interface (A4.3). */
   pushService?: PushSubscriptionService;
+  /** Whether the visitor has an active session cookie (avoids unauthenticated 401 settings fetch). */
+  isAuthenticated?: boolean;
   className?: string;
 }
 
-const BENEFITS = [
-  {
-    icon: Clock3,
-    text: 'Nhắc đúng giờ trước bữa ăn 30 phút (07:30, 12:00, 19:00 hoặc giờ bạn chọn).',
-  },
-  {
-    icon: MapPin,
-    text: 'Mỗi thông báo chỉ gồm 1 món cụ thể, 1 quán tốt ở gần và nút chỉ đường.',
-  },
-  {
-    icon: ShieldCheck,
-    text: 'Không làm phiền: có chế độ yên lặng và tự tắt nhắc theo từng bữa.',
-  },
-] as const;
+const MISSING_VAPID_COPY =
+  'Thông báo đẩy trên máy chủ hiện chưa cấu hình, liên hệ quản trị để kích hoạt khóa VAPID công khai.';
+
+function formatPushErrorCopy(result: Extract<PushSyncResult, { ok: false }>): string {
+  if (result.code === 'missing_vapid') {
+    return MISSING_VAPID_COPY;
+  }
+  return result.errorMessage;
+}
 
 export function NotificationPermissionCard({
   overridePermission,
   overrideRequireIosInstall,
   onPermissionGranted,
   pushService = defaultPushSubscriptionService,
+  isAuthenticated = false,
   className,
 }: NotificationPermissionCardProps) {
   const [env, setEnv] = React.useState<PwaEnvironment | null>(null);
@@ -63,7 +67,33 @@ export function NotificationPermissionCard({
   const [subscribed, setSubscribed] = React.useState(false);
   const [pushError, setPushError] = React.useState<string | null>(null);
   const [deferred, setDeferred] = React.useState(false);
+  const [mealTimes, setMealTimes] = React.useState(
+    DEFAULT_SETTINGS_BUNDLE.settings.mealTimes,
+  );
+  const [leadMinutes, setLeadMinutes] = React.useState<LeadMinutes>(
+    DEFAULT_SETTINGS_BUNDLE.settings.leadMinutes,
+  );
+  const [hasUserSchedule, setHasUserSchedule] = React.useState(false);
   const toast = useToast();
+
+  React.useEffect(() => {
+    if (overridePermission || !isAuthenticated) return;
+    let active = true;
+    settingsRepository
+      .loadAsync()
+      .then((saved) => {
+        if (!active) return;
+        setMealTimes(saved.settings.mealTimes);
+        setLeadMinutes(saved.settings.leadMinutes);
+        setHasUserSchedule(true);
+      })
+      .catch(() => {
+        // Keep defaults for unauthenticated visitors or transient errors.
+      });
+    return () => {
+      active = false;
+    };
+  }, [overridePermission, isAuthenticated]);
 
   React.useEffect(() => {
     const detected = readBrowserPwaEnv();
@@ -122,8 +152,9 @@ export function NotificationPermissionCard({
         setSubscribed(true);
         toast.show('Đã đăng ký nhận thông báo đẩy cho tài khoản này.', 'success');
       } else {
-        setPushError(result.errorMessage);
-        toast.show(result.errorMessage, 'warn');
+        const msg = formatPushErrorCopy(result);
+        setPushError(msg);
+        toast.show(msg, 'warn');
       }
     } finally {
       setPushBusy(false);
@@ -175,8 +206,9 @@ export function NotificationPermissionCard({
           setSubscribed(true);
           toast.show('Đã bật và đăng ký thông báo gợi ý bữa ăn.', 'success');
         } else {
-          setPushError(subResult.errorMessage);
-          toast.show(subResult.errorMessage, 'warn');
+          const msg = formatPushErrorCopy(subResult);
+          setPushError(msg);
+          toast.show(msg, 'warn');
         }
         onPermissionGranted?.();
       } else if (result === 'denied') {
@@ -186,6 +218,31 @@ export function NotificationPermissionCard({
       setRequesting(false);
     }
   };
+
+  const vapidMissing =
+    !overridePermission &&
+    !(process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY ?? '').trim();
+
+  const benefits = React.useMemo(
+    () => [
+      {
+        icon: Clock3,
+        testId: 'install-schedule-summary',
+        text: `Nhắc đúng giờ trước bữa ăn ${leadMinutes} phút (${mealTimes.sang}, ${mealTimes.trua}, ${mealTimes.toi}${hasUserSchedule ? ' theo cài đặt của bạn' : ' hoặc giờ bạn chọn'}).`,
+      },
+      {
+        icon: MapPin,
+        testId: undefined,
+        text: 'Mỗi thông báo chỉ gồm 1 món cụ thể, 1 quán tốt ở gần và nút chỉ đường.',
+      },
+      {
+        icon: ShieldCheck,
+        testId: undefined,
+        text: 'Không làm phiền: có chế độ yên lặng và tự tắt nhắc theo từng bữa.',
+      },
+    ],
+    [leadMinutes, mealTimes, hasUserSchedule],
+  );
 
   return (
     <Card className={className} data-notification-state={effectivePermission}>
@@ -220,8 +277,12 @@ export function NotificationPermissionCard({
 
       <CardContent className="space-y-4">
         <ul className="space-y-2.5" aria-label="Lợi ích khi bật thông báo">
-          {BENEFITS.map(({ icon: Icon, text }) => (
-            <li key={text} className="flex items-start gap-2.5 text-sm text-fg">
+          {benefits.map(({ icon: Icon, text, testId }) => (
+            <li
+              key={text}
+              data-testid={testId}
+              className="flex items-start gap-2.5 text-sm text-fg"
+            >
               <Icon
                 className="mt-0.5 h-4 w-4 shrink-0 text-accent"
                 aria-hidden="true"
@@ -230,6 +291,15 @@ export function NotificationPermissionCard({
             </li>
           ))}
         </ul>
+
+        {vapidMissing ? (
+          <div
+            data-testid="vapid-missing-notice"
+            className="rounded-xl border border-warn/40 bg-warn/10 p-3 text-xs leading-relaxed text-fg"
+          >
+            {MISSING_VAPID_COPY}
+          </div>
+        ) : null}
 
         <div className="flex items-start gap-2 rounded-xl border border-line bg-surface-2/60 p-3 text-xs leading-relaxed text-muted">
           <Info className="mt-0.5 h-4 w-4 shrink-0 text-muted" aria-hidden="true" />

@@ -14,7 +14,7 @@ const chipVariants = cva(
         bad: 'border-bad/60 bg-bad/10 text-bad',
       },
       interactive: {
-        true: 'cursor-pointer hover:border-accent hover:text-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:pointer-events-none disabled:opacity-45',
+        true: 'min-h-[44px] px-3.5 py-2 cursor-pointer hover:border-accent hover:text-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:pointer-events-none disabled:opacity-45',
         false: 'cursor-default',
       },
     },

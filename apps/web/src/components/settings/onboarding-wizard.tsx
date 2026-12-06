@@ -57,10 +57,10 @@ const WINDOW_OPTIONS: SegmentedOption<'7' | '30'>[] = [
 ];
 
 const STEP_META = [
-  { id: 1, title: 'Món cần kiêng', icon: UtensilsCrossed },
-  { id: 2, title: 'Giờ ăn & nhắc trước', icon: Clock3 },
-  { id: 3, title: 'Điểm neo & vị trí', icon: MapPin },
-  { id: 4, title: 'Chu kỳ tránh lặp', icon: Repeat },
+  { id: 1, shortLabel: 'Kiêng', title: 'Món cần kiêng', icon: UtensilsCrossed },
+  { id: 2, shortLabel: 'Giờ ăn', title: 'Giờ ăn & nhắc trước', icon: Clock3 },
+  { id: 3, shortLabel: 'Vị trí', title: 'Điểm neo & vị trí', icon: MapPin },
+  { id: 4, shortLabel: 'Xong', title: 'Chu kỳ tránh lặp', icon: Repeat },
 ] as const;
 
 export interface OnboardingWizardProps {
@@ -188,7 +188,7 @@ export function OnboardingWizard({
         <header className="flex flex-wrap items-center justify-between gap-3">
           <Link
             href="/"
-            className="inline-flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-sm font-medium text-muted transition-colors hover:text-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+            className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg px-2 py-2 text-sm font-medium text-muted transition-colors hover:text-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
           >
             <ArrowLeft className="h-4 w-4" aria-hidden="true" />
             Trang chủ
@@ -225,11 +225,11 @@ export function OnboardingWizard({
                     }`}
                   />
                   <span
-                    className={`block truncate text-[11px] font-medium ${
+                    className={`block text-xs font-medium ${
                       active ? 'text-fg' : 'text-muted'
                     }`}
                   >
-                    {item.id}. {item.title}
+                    {item.id}. {item.shortLabel}
                   </span>
                 </li>
               );

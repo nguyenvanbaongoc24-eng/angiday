@@ -803,7 +803,7 @@ export function HomeScreen({
             <Link
               href="/settings"
               prefetch={false}
-              className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-line bg-surface-2 px-3 py-1.5 text-xs font-semibold text-fg transition-colors hover:border-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-line bg-surface-2 px-3 py-2 text-xs font-semibold text-fg transition-colors hover:border-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
             >
               <SlidersHorizontal
                 className="h-3.5 w-3.5 text-accent"
@@ -813,7 +813,7 @@ export function HomeScreen({
             </Link>
             <Link
               href="/install"
-              className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-line bg-surface-2 px-3 py-1.5 text-xs font-semibold text-fg transition-colors hover:border-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-line bg-surface-2 px-3 py-2 text-xs font-semibold text-fg transition-colors hover:border-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
             >
               <Smartphone
                 className="h-3.5 w-3.5 text-accent"
@@ -854,7 +854,7 @@ export function HomeScreen({
             </div>
             <Link
               href="/login"
-              className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-gradient-to-br from-accent to-accent-end px-4 py-2 text-xs font-semibold text-accent-ink transition-opacity hover:opacity-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl bg-gradient-to-br from-accent to-accent-end px-4 py-2 text-xs font-semibold text-accent-ink transition-opacity hover:opacity-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
             >
               <LogIn className="h-3.5 w-3.5" aria-hidden="true" />
               Đăng nhập ngay
@@ -1037,13 +1037,13 @@ export function HomeScreen({
                           <div className="flex flex-wrap justify-center gap-2">
                             <Link
                               href="/onboarding"
-                              className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-gradient-to-br from-accent to-accent-end px-4 py-2 text-xs font-semibold text-accent-ink transition-opacity hover:opacity-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+                              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl bg-gradient-to-br from-accent to-accent-end px-4 py-2 text-xs font-semibold text-accent-ink transition-opacity hover:opacity-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
                             >
                               Thiết lập điểm neo
                             </Link>
                             <Link
                               href="/settings"
-                              className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-line bg-surface-2 px-4 py-2 text-xs font-semibold text-fg transition-colors hover:border-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+                              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-line bg-surface-2 px-4 py-2 text-xs font-semibold text-fg transition-colors hover:border-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
                             >
                               Mở Cài đặt
                             </Link>
@@ -1137,7 +1137,7 @@ export function HomeScreen({
                                 href={displayDirections.googleMapsUrl}
                                 target="_blank"
                                 rel="noopener noreferrer"
-                                className="inline-flex min-h-[36px] items-center gap-1.5 rounded-xl bg-gradient-to-br from-accent to-accent-end px-3 py-1.5 text-xs font-semibold text-accent-ink transition-opacity hover:opacity-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+                                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl bg-gradient-to-br from-accent to-accent-end px-3.5 py-2 text-xs font-semibold text-accent-ink transition-opacity hover:opacity-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
                               >
                                 Google Maps
                                 <ExternalLink
@@ -1149,7 +1149,7 @@ export function HomeScreen({
                                 href={displayDirections.appleMapsUrl}
                                 target="_blank"
                                 rel="noopener noreferrer"
-                                className="inline-flex min-h-[36px] items-center gap-1.5 rounded-xl border border-line bg-surface px-3 py-1.5 text-xs font-semibold text-fg transition-colors hover:border-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+                                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-line bg-surface px-3.5 py-2 text-xs font-semibold text-fg transition-colors hover:border-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
                               >
                                 Apple Maps
                                 <ExternalLink
@@ -1257,7 +1257,7 @@ export function HomeScreen({
                           <div className="flex flex-wrap justify-center gap-2">
                             <Link
                               href="/settings"
-                              className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-gradient-to-br from-accent to-accent-end px-4 py-2 text-xs font-semibold text-accent-ink transition-opacity hover:opacity-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+                              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl bg-gradient-to-br from-accent to-accent-end px-4 py-2 text-xs font-semibold text-accent-ink transition-opacity hover:opacity-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
                             >
                               <SlidersHorizontal
                                 className="h-3.5 w-3.5"
@@ -1375,7 +1375,7 @@ export function HomeScreen({
                     <div className="flex justify-end border-t border-line pt-4">
                       <Link
                         href="/settings"
-                        className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-gradient-to-br from-accent to-accent-end px-4 py-2 text-xs font-semibold text-accent-ink transition-opacity hover:opacity-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+                        className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl bg-gradient-to-br from-accent to-accent-end px-4 py-2 text-xs font-semibold text-accent-ink transition-opacity hover:opacity-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
                       >
                         <SlidersHorizontal
                           className="h-3.5 w-3.5"
@@ -1476,29 +1476,29 @@ export function HomeScreen({
           <span>Angiday · Gợi ý món ăn TP.HCM</span>
           <nav
             aria-label="Liên kết chân trang"
-            className="flex flex-wrap gap-4"
+            className="flex flex-wrap gap-2"
           >
             <Link
               href="/welcome"
-              className="hover:text-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+              className="inline-flex min-h-[44px] items-center rounded-lg px-2 hover:text-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
             >
               Giới thiệu
             </Link>
             <Link
               href="/install"
-              className="hover:text-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+              className="inline-flex min-h-[44px] items-center rounded-lg px-2 hover:text-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
             >
               Cài PWA
             </Link>
             <Link
               href="/privacy"
-              className="hover:text-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+              className="inline-flex min-h-[44px] items-center rounded-lg px-2 hover:text-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
             >
               Quyền riêng tư
             </Link>
             <Link
               href="/terms"
-              className="hover:text-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+              className="inline-flex min-h-[44px] items-center rounded-lg px-2 hover:text-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
             >
               Điều khoản
             </Link>
