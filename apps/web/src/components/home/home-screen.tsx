@@ -1,9 +1,13 @@
 'use client';
 
 import {
+  AlertCircle,
   Check,
+  CloudSun,
   ExternalLink,
   Filter,
+  Loader2,
+  LogIn,
   MapPin,
   MapPinOff,
   RefreshCw,
@@ -25,9 +29,14 @@ import {
   LockscreenPreview,
   ThemePicker,
   ThemeTuner,
+  type DishIllustrationData,
   type NotificationSuggestion,
 } from '../lockscreen';
-import type { UserSettingsRecord } from '../settings/settings-contract';
+import type {
+  LeadMinutes,
+  MealAnchorMappings,
+  UserSettingsRecord,
+} from '../settings/settings-contract';
 import {
   clearLegacyLocalSettings,
   settingsRepository,
@@ -71,6 +80,16 @@ import {
   formatDistance,
   realSuggestionEngine,
 } from './real-engine';
+import {
+  SuggestionApiError,
+  fetchSuggestion,
+  formatWeatherLabel,
+  getSuggestionDetailHref,
+  recordEatenDish,
+  shuffleSuggestion,
+  submitRestaurantFeedback,
+  type ApiSuggestionPayload,
+} from './suggestion-client';
 
 const MEAL_OPTIONS: SegmentedOption<Meal>[] = [
   { value: 'sang', label: 'Sáng' },
@@ -95,18 +114,34 @@ const WINDOW_OPTIONS: SegmentedOption<'7' | '30'>[] = [
   { value: '30', label: 'Theo tháng (30 ngày)' },
 ];
 
-const MEAL_TIMES: Record<Meal, { mealTime: string; notifyTime: string }> = {
-  sang: { mealTime: '07:30', notifyTime: '07:00' },
-  trua: { mealTime: '12:00', notifyTime: '11:30' },
-  toi: { mealTime: '19:00', notifyTime: '18:30' },
+const DEFAULT_MEAL_TIMES: Record<Meal, string> = {
+  sang: '07:30',
+  trua: '12:00',
+  toi: '19:00',
 };
 
 const DEFAULT_AVOIDS: AvoidTag[] = ['noitang'];
 const DEFAULT_MIN_RATING = 4.0;
 const DEFAULT_REPEAT_WINDOW: 7 | 30 = 7;
+const DEFAULT_LEAD_MINUTES: LeadMinutes = 30;
+
+const FALLBACK_ILLUSTRATION: DishIllustrationData = {
+  kind: 'bowl',
+  palette: ['#f97316', '#fbbf24', '#ffffff', '#fde68a', '#b45309'],
+};
+
+function computeNotifyTime(mealTime: string, leadMinutes: number): string {
+  const match = /^(\d{2}):(\d{2})$/.exec(mealTime);
+  if (!match) return mealTime;
+  const totalMinutes =
+    (Number(match[1]) * 60 + Number(match[2]) - leadMinutes + 1440) % 1440;
+  const hh = String(Math.floor(totalMinutes / 60)).padStart(2, '0');
+  const mm = String(totalMinutes % 60).padStart(2, '0');
+  return `${hh}:${mm}`;
+}
 
 export interface HomeScreenProps {
-  /** Injectable suggestion engine wired to `@angiday/engine` by default. */
+  /** Injectable suggestion engine wired to `@angiday/engine` by default (demo mode). */
   engine?: SuggestionEngine;
   /** Injectable dishes catalog; defaults to `SEED_DISHES`. */
   dishes?: UiDish[];
@@ -114,11 +149,21 @@ export interface HomeScreenProps {
   isAuthenticated?: boolean;
 }
 
+type HomeMode = 'live' | 'demo';
+
+interface LiveErrorState {
+  kind: 'anchor_missing' | 'error';
+  message: string;
+}
+
 export function HomeScreen({
   engine = realSuggestionEngine,
   dishes = SEED_DISHES,
   isAuthenticated = false,
 }: HomeScreenProps) {
+  const [mode, setMode] = React.useState<HomeMode>(
+    isAuthenticated ? 'live' : 'demo',
+  );
   const [meal, setMeal] = React.useState<Meal>('trua');
   const [weather, setWeather] = React.useState<Weather>('mua');
   const [lunar, setLunar] = React.useState<Lunar>('thuong');
@@ -128,6 +173,11 @@ export function HomeScreen({
     DEFAULT_REPEAT_WINDOW,
   );
   const [minRating, setMinRating] = React.useState<number>(DEFAULT_MIN_RATING);
+  const [mealTimes, setMealTimes] =
+    React.useState<Record<Meal, string>>(DEFAULT_MEAL_TIMES);
+  const [leadMinutes, setLeadMinutes] =
+    React.useState<LeadMinutes>(DEFAULT_LEAD_MINUTES);
+  const [mealAnchors, setMealAnchors] = React.useState<MealAnchorMappings>({});
   const [anchors, setAnchors] = React.useState<{ home: string; work: string }>({
     home: 'Nhà',
     work: 'Công ty',
@@ -139,17 +189,38 @@ export function HomeScreen({
   >({});
   const [lockscreenPrefs, setLockscreenPrefs] =
     React.useState<LockscreenPreferences>(DEFAULT_LOCKSCREEN_PREFS);
+
+  // Live API state
+  const [livePayload, setLivePayload] =
+    React.useState<ApiSuggestionPayload | null>(null);
+  const [liveLoading, setLiveLoading] = React.useState<boolean>(
+    isAuthenticated,
+  );
+  const [liveError, setLiveError] = React.useState<LiveErrorState | null>(null);
+  const [reloadTick, setReloadTick] = React.useState<number>(0);
+  const [mutatingAction, setMutatingAction] = React.useState<
+    'shuffle' | 'history' | 'feedback' | null
+  >(null);
+  const [eatenDishId, setEatenDishId] = React.useState<string | null>(null);
+
   const loadedSettingsRef = React.useRef<UserSettingsRecord | undefined>(
     undefined,
   );
+  const activeMealRef = React.useRef<Meal>(meal);
+  activeMealRef.current = meal;
   const themeDebounceRef = React.useRef<ReturnType<typeof setTimeout> | null>(
     null,
   );
   const toast = useToast();
 
   React.useEffect(() => {
+    setMode(isAuthenticated ? 'live' : 'demo');
+    setLiveLoading(isAuthenticated);
+  }, [isAuthenticated]);
+
+  React.useEffect(() => {
     clearLegacyLocalSettings();
-    if (!isAuthenticated) return;
+    if (mode !== 'live') return;
     let active = true;
     settingsRepository
       .loadAsync()
@@ -159,6 +230,9 @@ export function HomeScreen({
         setAvoid(saved.settings.avoid);
         setRepeatWindowDays(saved.settings.repeatWindowDays);
         setMinRating(saved.settings.minRating);
+        setMealTimes(saved.settings.mealTimes);
+        setLeadMinutes(saved.settings.leadMinutes);
+        setMealAnchors(saved.mealAnchors);
         if (saved.settings.themePrefs) {
           setLockscreenPrefs(saved.settings.themePrefs);
         }
@@ -175,7 +249,68 @@ export function HomeScreen({
     return () => {
       active = false;
     };
-  }, [isAuthenticated]);
+  }, [mode]);
+
+  React.useEffect(() => {
+    if (mode !== 'live') return;
+    const controller = new AbortController();
+    let active = true;
+
+    setLiveLoading(true);
+    setLiveError(null);
+    setEatenDishId(null);
+
+    fetchSuggestion(meal, controller.signal)
+      .then((payload) => {
+        if (!active) return;
+        setLivePayload(payload);
+        setLiveError(null);
+      })
+      .catch((error: unknown) => {
+        if (!active) return;
+        if (error instanceof DOMException && error.name === 'AbortError') {
+          return;
+        }
+        if (error instanceof SuggestionApiError) {
+          if (error.status === 401) {
+            setMode('demo');
+            setLivePayload(null);
+            setLiveError(null);
+            return;
+          }
+          if (error.status === 409 && error.code === 'anchor_missing') {
+            setLivePayload(null);
+            setLiveError({
+              kind: 'anchor_missing',
+              message:
+                error.message ||
+                'Bạn chưa chọn điểm neo vị trí cho bữa ăn này.',
+            });
+            return;
+          }
+          setLivePayload(null);
+          setLiveError({
+            kind: 'error',
+            message: error.message,
+          });
+          return;
+        }
+        setLivePayload(null);
+        setLiveError({
+          kind: 'error',
+          message:
+            'Không thể tải gợi ý lúc này. Hãy kiểm tra kết nối mạng rồi bấm Thử lại.',
+        });
+      })
+      .finally(() => {
+        if (active) setLiveLoading(false);
+      });
+
+    return () => {
+      active = false;
+      controller.abort();
+    };
+  }, [mode, meal, reloadTick]);
 
   React.useEffect(() => {
     return () => {
@@ -188,7 +323,7 @@ export function HomeScreen({
   const persistLockscreenPrefs = React.useCallback(
     (next: LockscreenPreferences) => {
       setLockscreenPrefs(next);
-      if (!isAuthenticated) return;
+      if (mode !== 'live') return;
       if (themeDebounceRef.current) {
         clearTimeout(themeDebounceRef.current);
       }
@@ -208,7 +343,7 @@ export function HomeScreen({
           });
       }, 400);
     },
-    [isAuthenticated],
+    [mode],
   );
 
   const dishById = React.useMemo(
@@ -259,70 +394,191 @@ export function HomeScreen({
     [engine, ctx, seed],
   );
 
-  const selected = pickResult.sel;
-  const selectedUiDish = selected ? dishById.get(selected.d.id) ?? null : null;
-  const directions = selectedUiDish
-    ? buildMapDirections(selectedUiDish.restaurant)
+  const demoSelected = pickResult.sel;
+  const demoSelectedUiDish = demoSelected
+    ? dishById.get(demoSelected.d.id) ?? null
     : null;
-
-  const reasons = React.useMemo(
-    () => (selected ? engine.reasonsFor(selected, ctx) : []),
-    [engine, selected, ctx],
+  const demoDirections = demoSelectedUiDish
+    ? buildMapDirections(demoSelectedUiDish.restaurant)
+    : null;
+  const demoReasons = React.useMemo(
+    () => (demoSelected ? engine.reasonsFor(demoSelected, ctx) : []),
+    [engine, demoSelected, ctx],
   );
 
   const mealInfo = MEAL_META[meal];
-  const anchorName = anchors[mealInfo.anchor];
-  const schedule = MEAL_TIMES[meal];
+  const anchorKey = mealAnchors[meal] ?? mealInfo.anchor;
+  const anchorName = anchors[anchorKey];
+  const mealTime = mealTimes[meal] || DEFAULT_MEAL_TIMES[meal];
+  const notifyTime = computeNotifyTime(mealTime, leadMinutes);
+
+  const liveSuggestion = mode === 'live' ? livePayload?.suggestion ?? null : null;
+  const liveWeather = mode === 'live' ? livePayload?.weather ?? null : null;
+  const liveDetailHref = getSuggestionDetailHref(liveSuggestion);
+
+  const activeHasSuggestion =
+    mode === 'live'
+      ? Boolean(liveSuggestion) && !liveLoading && !liveError
+      : Boolean(demoSelected && demoSelectedUiDish);
+
+  const activeIsPlaceholder =
+    mode === 'live'
+      ? Boolean(liveSuggestion?.restaurant.is_placeholder)
+      : true;
 
   const notificationSuggestion = React.useMemo<NotificationSuggestion | null>(
     () => {
-      if (!selected || !selectedUiDish) return null;
-      const { restaurant } = selectedUiDish;
+      if (mode === 'live') {
+        if (!liveSuggestion || liveLoading || liveError) return null;
+        const catalogDish = dishById.get(liveSuggestion.dish.id);
+        const dir = liveSuggestion.directions ?? liveSuggestion.maps;
+        return {
+          dishName: liveSuggestion.dish.name,
+          illustration:
+            catalogDish?.illustration ??
+            dishes[0]?.illustration ??
+            FALLBACK_ILLUSTRATION,
+          isHot: catalogDish ? catalogDish.temp === 'nong' : false,
+          mealLabel: mealInfo.label,
+          mealTime,
+          restaurantName: liveSuggestion.restaurant.name,
+          rating: liveSuggestion.restaurant.rating,
+          reviewCount: liveSuggestion.restaurant.reviewCount ?? 0,
+          distanceText: formatDistance(liveSuggestion.restaurant.distanceM),
+          anchorName,
+          shortReason:
+            liveSuggestion.reasons[0] ?? 'Phù hợp với cài đặt của bạn',
+          googleMapsUrl: dir?.google ?? null,
+          appleMapsUrl: dir?.apple ?? null,
+        };
+      }
+
+      if (!demoSelected || !demoSelectedUiDish) return null;
+      const { restaurant } = demoSelectedUiDish;
       return {
-        dishName: selectedUiDish.name,
-        illustration: selectedUiDish.illustration,
-        isHot: selectedUiDish.temp === 'nong',
+        dishName: demoSelectedUiDish.name,
+        illustration: demoSelectedUiDish.illustration,
+        isHot: demoSelectedUiDish.temp === 'nong',
         mealLabel: mealInfo.label,
-        mealTime: schedule.mealTime,
+        mealTime,
         restaurantName: restaurant.name,
         rating: restaurant.rating,
         reviewCount: restaurant.reviewCount ?? 0,
         distanceText: formatDistance(restaurant.distanceM),
         anchorName,
-        shortReason: engine.shortReasonFor(selected, ctx),
-        googleMapsUrl: directions?.googleMapsUrl ?? null,
-        appleMapsUrl: directions?.appleMapsUrl ?? null,
+        shortReason: engine.shortReasonFor(demoSelected, ctx),
+        googleMapsUrl: demoDirections?.googleMapsUrl ?? null,
+        appleMapsUrl: demoDirections?.appleMapsUrl ?? null,
       };
     },
     [
-      selected,
-      selectedUiDish,
+      mode,
+      liveSuggestion,
+      liveLoading,
+      liveError,
+      dishById,
+      dishes,
       mealInfo.label,
-      schedule.mealTime,
+      mealTime,
       anchorName,
+      demoSelected,
+      demoSelectedUiDish,
       engine,
       ctx,
-      directions,
+      demoDirections,
     ],
   );
 
-  const handleShuffle = React.useCallback(() => {
-    const next = engine.shuffle(ctx, selected?.d.id ?? null, seed);
-    setSeed(next.seed);
-  }, [engine, ctx, selected, seed]);
+  const handleRetryLive = React.useCallback(() => {
+    setReloadTick((prev) => prev + 1);
+  }, []);
 
-  const handleEatSelected = React.useCallback(() => {
-    if (!selected) return;
-    const dish = selected.d;
-    setHistory((prev) => [
-      { id: dish.id, ago: 0 },
-      ...prev.filter((item) => item.id !== dish.id),
-    ]);
-    toast.show(
-      `Đã ghi "${dish.name}". Món này sẽ không lặp lại trong ${repeatWindowDays} ngày tới.`,
-      'success',
-    );
-  }, [selected, repeatWindowDays, toast]);
+  const handleShuffle = React.useCallback(async () => {
+    if (mode === 'demo') {
+      const next = engine.shuffle(ctx, demoSelected?.d.id ?? null, seed);
+      setSeed(next.seed);
+      return;
+    }
+
+    if (mutatingAction) return;
+    const requestMeal = meal;
+    setMutatingAction('shuffle');
+    try {
+      const nextPayload = await shuffleSuggestion(requestMeal);
+      if (activeMealRef.current !== requestMeal) return;
+      setLivePayload(nextPayload);
+      setLiveError(null);
+      setEatenDishId(null);
+    } catch (error: unknown) {
+      if (activeMealRef.current !== requestMeal) return;
+      if (error instanceof SuggestionApiError) {
+        if (error.status === 401) {
+          setMode('demo');
+          setLivePayload(null);
+          toast.show(
+            'Phiên đăng nhập đã hết hạn. Đang chuyển sang bản xem thử.',
+            'warn',
+          );
+          return;
+        }
+        if (error.status === 409 && error.code === 'anchor_missing') {
+          setLivePayload(null);
+          setLiveError({ kind: 'anchor_missing', message: error.message });
+          return;
+        }
+        toast.show(error.message, 'warn');
+      } else {
+        toast.show('Không thể đổi món lúc này. Hãy thử lại sau vài giây.', 'warn');
+      }
+    } finally {
+      setMutatingAction(null);
+    }
+  }, [mode, engine, ctx, demoSelected, seed, mutatingAction, meal, toast]);
+
+  const handleEatSelected = React.useCallback(async () => {
+    if (mode === 'demo') {
+      if (!demoSelected) return;
+      const dish = demoSelected.d;
+      setHistory((prev) => [
+        { id: dish.id, ago: 0 },
+        ...prev.filter((item) => item.id !== dish.id),
+      ]);
+      toast.show(
+        `Đã ghi "${dish.name}". Món này sẽ không lặp lại trong ${repeatWindowDays} ngày tới.`,
+        'success',
+      );
+      return;
+    }
+
+    if (!liveSuggestion || mutatingAction) return;
+    setMutatingAction('history');
+    try {
+      await recordEatenDish(liveSuggestion.dish.id);
+      setEatenDishId(liveSuggestion.dish.id);
+      toast.show(
+        `Đã ghi "${liveSuggestion.dish.name}". Món này sẽ không lặp lại trong ${repeatWindowDays} ngày tới.`,
+        'success',
+      );
+    } catch (error: unknown) {
+      if (error instanceof SuggestionApiError && error.status === 401) {
+        setMode('demo');
+        setLivePayload(null);
+        toast.show(
+          'Phiên đăng nhập đã hết hạn. Đang chuyển sang bản xem thử.',
+          'warn',
+        );
+      } else if (error instanceof SuggestionApiError) {
+        toast.show(error.message, 'warn');
+      } else {
+        toast.show(
+          'Không thể ghi nhận món đã chọn lúc này. Hãy thử lại.',
+          'warn',
+        );
+      }
+    } finally {
+      setMutatingAction(null);
+    }
+  }, [mode, demoSelected, liveSuggestion, mutatingAction, repeatWindowDays, toast]);
 
   const handleToggleAvoid = (tag: AvoidTag) => {
     setAvoid((prev) =>
@@ -330,27 +586,78 @@ export function HomeScreen({
     );
   };
 
-  const handleFeedback = (positive: boolean) => {
-    if (!selectedUiDish) return;
-    const restaurantName = selectedUiDish.restaurant.name;
-    if (positive) {
-      toast.show(`Cảm ơn bạn đã đánh giá hài lòng quán "${restaurantName}".`, 'success');
-      return;
-    }
-    const nextCount = (negativeCounts[restaurantName] ?? 0) + 1;
-    setNegativeCounts((prev) => ({ ...prev, [restaurantName]: nextCount }));
-    if (nextCount >= 2) {
-      toast.show(
-        `Đã ẩn quán "${restaurantName}" khỏi gợi ý của bạn (2 lần không hài lòng).`,
-        'warn',
-      );
-    } else {
-      toast.show(
-        `Đã ghi nhận góp ý về quán "${restaurantName}". Thêm 1 lần không hài lòng nữa quán sẽ bị ẩn.`,
-        'info',
-      );
-    }
-  };
+  const handleFeedback = React.useCallback(
+    async (positive: boolean) => {
+      if (mode === 'demo') {
+        if (!demoSelectedUiDish) return;
+        const restaurantName = demoSelectedUiDish.restaurant.name;
+        if (positive) {
+          toast.show(
+            `Cảm ơn bạn đã đánh giá hài lòng quán "${restaurantName}".`,
+            'success',
+          );
+          return;
+        }
+        const nextCount = (negativeCounts[restaurantName] ?? 0) + 1;
+        setNegativeCounts((prev) => ({ ...prev, [restaurantName]: nextCount }));
+        if (nextCount >= 2) {
+          toast.show(
+            `Đã ẩn quán "${restaurantName}" khỏi gợi ý của bạn (2 lần không hài lòng).`,
+            'warn',
+          );
+        } else {
+          toast.show(
+            `Đã ghi nhận góp ý về quán "${restaurantName}". Thêm 1 lần không hài lòng nữa quán sẽ bị ẩn.`,
+            'info',
+          );
+        }
+        return;
+      }
+
+      if (!liveSuggestion || mutatingAction) return;
+      const restaurantName = liveSuggestion.restaurant.name;
+      setMutatingAction('feedback');
+      try {
+        const res = await submitRestaurantFeedback(
+          liveSuggestion.restaurant.id,
+          positive,
+        );
+        if (positive) {
+          toast.show(
+            `Cảm ơn bạn đã đánh giá hài lòng quán "${restaurantName}".`,
+            'success',
+          );
+        } else if (res.blocked) {
+          toast.show(
+            `Đã ẩn quán "${restaurantName}" khỏi gợi ý của bạn (${res.negativeCount} lần không hài lòng).`,
+            'warn',
+          );
+          setReloadTick((prev) => prev + 1);
+        } else {
+          toast.show(
+            `Đã ghi nhận góp ý về quán "${restaurantName}". Thêm 1 lần không hài lòng nữa quán sẽ bị ẩn.`,
+            'info',
+          );
+        }
+      } catch (error: unknown) {
+        if (error instanceof SuggestionApiError && error.status === 401) {
+          setMode('demo');
+          setLivePayload(null);
+          toast.show(
+            'Phiên đăng nhập đã hết hạn. Đang chuyển sang bản xem thử.',
+            'warn',
+          );
+        } else if (error instanceof SuggestionApiError) {
+          toast.show(error.message, 'warn');
+        } else {
+          toast.show('Không thể gửi đánh giá quán lúc này. Hãy thử lại.', 'warn');
+        }
+      } finally {
+        setMutatingAction(null);
+      }
+    },
+    [mode, demoSelectedUiDish, negativeCounts, liveSuggestion, mutatingAction, toast],
+  );
 
   const handleResetFilters = () => {
     setAvoid(DEFAULT_AVOIDS);
@@ -360,6 +667,44 @@ export function HomeScreen({
     setNegativeCounts({});
     toast.show('Đã đặt lại bộ lọc mặc định.', 'info');
   };
+
+  // Unified display values for the suggestion card
+  const displayDishName =
+    mode === 'live'
+      ? liveSuggestion?.dish.name ?? ''
+      : demoSelectedUiDish?.name ?? '';
+  const displayRestaurantName =
+    mode === 'live'
+      ? liveSuggestion?.restaurant.name ?? ''
+      : demoSelectedUiDish?.restaurant.name ?? '';
+  const displayRating =
+    mode === 'live'
+      ? liveSuggestion?.restaurant.rating ?? 0
+      : demoSelectedUiDish?.restaurant.rating ?? 0;
+  const displayReviewCount =
+    mode === 'live'
+      ? liveSuggestion?.restaurant.reviewCount ?? null
+      : demoSelectedUiDish?.restaurant.reviewCount ?? 0;
+  const displayDistanceM =
+    mode === 'live'
+      ? liveSuggestion?.restaurant.distanceM ?? null
+      : demoSelectedUiDish?.restaurant.distanceM ?? null;
+  const displayDirections =
+    mode === 'live'
+      ? liveSuggestion
+        ? (() => {
+            const dir = liveSuggestion.directions ?? liveSuggestion.maps;
+            return dir
+              ? { googleMapsUrl: dir.google, appleMapsUrl: dir.apple }
+              : null;
+          })()
+        : null
+      : demoDirections;
+  const displayReasons =
+    mode === 'live' ? liveSuggestion?.reasons ?? [] : demoReasons;
+  const isCurrentDishEaten =
+    mode === 'live' &&
+    Boolean(liveSuggestion && eatenDishId === liveSuggestion.dish.id);
 
   return (
     <div className="min-h-screen px-4 py-5 pb-12 sm:px-6 lg:px-8">
@@ -416,9 +761,14 @@ export function HomeScreen({
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            <span className="inline-flex items-center rounded-full border border-warn/45 bg-warn/10 px-3 py-1 text-xs font-medium text-warn">
-              Dữ liệu quán minh họa
-            </span>
+            {activeIsPlaceholder ? (
+              <span
+                data-testid="placeholder-badge"
+                className="inline-flex items-center rounded-full border border-warn/45 bg-warn/10 px-3 py-1 text-xs font-medium text-warn"
+              >
+                Dữ liệu quán minh họa
+              </span>
+            ) : null}
             <Link
               href="/settings"
               prefetch={false}
@@ -445,6 +795,31 @@ export function HomeScreen({
           </div>
         </header>
 
+        {/* Demo preview banner when unauthenticated or 401 */}
+        {mode === 'demo' ? (
+          <div
+            data-testid="demo-mode-banner"
+            className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-accent/40 bg-surface-2/85 px-4 py-3"
+          >
+            <div className="space-y-0.5">
+              <p className="text-sm font-semibold text-fg">
+                Bản xem thử, đăng nhập để dùng thật
+              </p>
+              <p className="text-xs text-muted">
+                Bạn đang xem dữ liệu minh họa. Đăng nhập để nhận gợi ý theo vị
+                trí, món kiêng và lịch sử ăn của riêng bạn.
+              </p>
+            </div>
+            <Link
+              href="/login"
+              className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-gradient-to-br from-accent to-accent-end px-4 py-2 text-xs font-semibold text-accent-ink transition-opacity hover:opacity-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+            >
+              <LogIn className="h-3.5 w-3.5" aria-hidden="true" />
+              Đăng nhập ngay
+            </Link>
+          </div>
+        ) : null}
+
         {/* Main workspace: sticky phone preview + interactive suggestion panel */}
         <main className="grid grid-cols-1 items-start gap-7 lg:grid-cols-[360px_minmax(0,1fr)]">
           <section
@@ -454,8 +829,14 @@ export function HomeScreen({
             <LockscreenPreview
               preferences={lockscreenPrefs}
               suggestion={notificationSuggestion}
-              clockTime={schedule.notifyTime}
-              onShuffle={selected ? handleShuffle : undefined}
+              clockTime={notifyTime}
+              onShuffle={
+                activeHasSuggestion && !mutatingAction
+                  ? () => {
+                      void handleShuffle();
+                    }
+                  : undefined
+              }
             />
           </section>
 
@@ -470,12 +851,26 @@ export function HomeScreen({
               {/* Tab 1: Suggestion, Reasons, Candidate Ranking */}
               <TabsContent value="pick" className="space-y-6">
                 <section aria-labelledby="context-heading" className="space-y-3">
-                  <h2
-                    id="context-heading"
-                    className="font-display text-sm font-semibold text-fg"
-                  >
-                    Bối cảnh bữa ăn
-                  </h2>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <h2
+                      id="context-heading"
+                      className="font-display text-sm font-semibold text-fg"
+                    >
+                      Bối cảnh bữa ăn
+                    </h2>
+                    {mode === 'live' && liveWeather ? (
+                      <span
+                        data-testid="live-weather-badge"
+                        className="inline-flex items-center gap-1.5 rounded-full border border-line bg-bg-2 px-3 py-1 text-xs font-medium text-fg"
+                      >
+                        <CloudSun
+                          className="h-3.5 w-3.5 text-accent"
+                          aria-hidden="true"
+                        />
+                        {formatWeatherLabel(liveWeather)}
+                      </span>
+                    ) : null}
+                  </div>
                   <div className="flex flex-wrap gap-x-5 gap-y-3">
                     <div className="flex flex-col gap-1.5">
                       <span className="text-[11px] font-semibold tracking-[0.12em] text-muted uppercase">
@@ -489,29 +884,33 @@ export function HomeScreen({
                       />
                     </div>
 
-                    <div className="flex flex-col gap-1.5">
-                      <span className="text-[11px] font-semibold tracking-[0.12em] text-muted uppercase">
-                        Thời tiết
-                      </span>
-                      <SegmentedControl
-                        ariaLabel="Chọn thời tiết"
-                        options={WEATHER_OPTIONS}
-                        value={weather}
-                        onChange={setWeather}
-                      />
-                    </div>
+                    {mode === 'demo' ? (
+                      <>
+                        <div className="flex flex-col gap-1.5">
+                          <span className="text-[11px] font-semibold tracking-[0.12em] text-muted uppercase">
+                            Thời tiết
+                          </span>
+                          <SegmentedControl
+                            ariaLabel="Chọn thời tiết"
+                            options={WEATHER_OPTIONS}
+                            value={weather}
+                            onChange={setWeather}
+                          />
+                        </div>
 
-                    <div className="flex flex-col gap-1.5">
-                      <span className="text-[11px] font-semibold tracking-[0.12em] text-muted uppercase">
-                        Ngày âm lịch
-                      </span>
-                      <SegmentedControl
-                        ariaLabel="Chọn ngày âm lịch"
-                        options={LUNAR_OPTIONS}
-                        value={lunar}
-                        onChange={setLunar}
-                      />
-                    </div>
+                        <div className="flex flex-col gap-1.5">
+                          <span className="text-[11px] font-semibold tracking-[0.12em] text-muted uppercase">
+                            Ngày âm lịch
+                          </span>
+                          <SegmentedControl
+                            ariaLabel="Chọn ngày âm lịch"
+                            options={LUNAR_OPTIONS}
+                            value={lunar}
+                            onChange={setLunar}
+                          />
+                        </div>
+                      </>
+                    ) : null}
                   </div>
                 </section>
 
@@ -532,26 +931,110 @@ export function HomeScreen({
                         type="button"
                         variant="secondary"
                         size="sm"
-                        onClick={handleShuffle}
-                        disabled={!selected}
+                        onClick={() => {
+                          void handleShuffle();
+                        }}
+                        disabled={!activeHasSuggestion || mutatingAction !== null}
                       >
-                        <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
-                        Đổi món khác
+                        <RefreshCw
+                          className={`h-3.5 w-3.5 ${mutatingAction === 'shuffle' ? 'animate-spin' : ''}`}
+                          aria-hidden="true"
+                        />
+                        {mutatingAction === 'shuffle'
+                          ? 'Đang đổi món...'
+                          : 'Đổi món khác'}
                       </Button>
                       <Button
                         type="button"
                         variant="primary"
                         size="sm"
-                        onClick={handleEatSelected}
-                        disabled={!selected}
+                        onClick={() => {
+                          void handleEatSelected();
+                        }}
+                        disabled={!activeHasSuggestion || mutatingAction !== null}
                       >
                         <Check className="h-3.5 w-3.5" aria-hidden="true" />
-                        Tôi chọn món này
+                        {mutatingAction === 'history'
+                          ? 'Đang ghi nhận...'
+                          : 'Tôi chọn món này'}
                       </Button>
                     </div>
                   </div>
 
-                  {selected && selectedUiDish && notificationSuggestion ? (
+                  {mode === 'live' && liveLoading ? (
+                    <div
+                      role="status"
+                      aria-live="polite"
+                      data-testid="suggestion-loading"
+                      className="flex flex-col items-center justify-center gap-3 rounded-2xl border border-line bg-surface-2/60 px-5 py-10 text-center"
+                    >
+                      <Loader2
+                        className="h-6 w-6 animate-spin text-accent"
+                        aria-hidden="true"
+                      />
+                      <div className="space-y-1">
+                        <p className="text-sm font-semibold text-fg">
+                          Đang tìm món phù hợp cho {mealInfo.label.toLowerCase()}...
+                        </p>
+                        <p className="text-xs text-muted">
+                          Đang kiểm tra thời tiết, ngày âm lịch và quán ăn gần điểm
+                          neo của bạn.
+                        </p>
+                      </div>
+                    </div>
+                  ) : mode === 'live' && liveError?.kind === 'anchor_missing' ? (
+                    <div data-testid="suggestion-anchor-missing">
+                      <EmptyState
+                        icon={<MapPin className="h-5 w-5" />}
+                        title="Chưa có điểm neo vị trí cho bữa này"
+                        description={`${liveError.message} Bạn cần đồng ý dùng vị trí gần đúng và chọn điểm neo (Nhà hoặc Công ty) cho ${mealInfo.label.toLowerCase()} để nhận gợi ý quán gần bạn.`}
+                        action={
+                          <div className="flex flex-wrap justify-center gap-2">
+                            <Link
+                              href="/onboarding"
+                              className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-gradient-to-br from-accent to-accent-end px-4 py-2 text-xs font-semibold text-accent-ink transition-opacity hover:opacity-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+                            >
+                              Thiết lập điểm neo
+                            </Link>
+                            <Link
+                              href="/settings"
+                              className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-line bg-surface-2 px-4 py-2 text-xs font-semibold text-fg transition-colors hover:border-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+                            >
+                              Mở Cài đặt
+                            </Link>
+                            <Button
+                              type="button"
+                              variant="secondary"
+                              size="sm"
+                              onClick={handleRetryLive}
+                            >
+                              <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+                              Thử lại
+                            </Button>
+                          </div>
+                        }
+                      />
+                    </div>
+                  ) : mode === 'live' && liveError ? (
+                    <div role="alert" data-testid="suggestion-error">
+                      <EmptyState
+                        icon={<AlertCircle className="h-5 w-5" />}
+                        title="Không thể tải gợi ý lúc này"
+                        description={`${liveError.message} Bạn có thể kiểm tra kết nối mạng rồi bấm nút bên dưới.`}
+                        action={
+                          <Button
+                            type="button"
+                            variant="primary"
+                            size="sm"
+                            onClick={handleRetryLive}
+                          >
+                            <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+                            Thử lại
+                          </Button>
+                        }
+                      />
+                    </div>
+                  ) : activeHasSuggestion && notificationSuggestion ? (
                     <div className="space-y-4">
                       {/* Highlighted current suggestion summary */}
                       <div
@@ -560,42 +1043,53 @@ export function HomeScreen({
                       >
                         <div className="flex flex-wrap items-start justify-between gap-3">
                           <div className="space-y-1">
-                            <p className="text-xs font-semibold tracking-wide text-accent uppercase">
-                              {mealInfo.label} · {schedule.mealTime}
-                            </p>
+                            <div className="flex flex-wrap items-center gap-2">
+                              <p className="text-xs font-semibold tracking-wide text-accent uppercase">
+                                {mealInfo.label} · {mealTime}
+                              </p>
+                              {isCurrentDishEaten ? (
+                                <span
+                                  data-testid="dish-eaten-badge"
+                                  className="inline-flex items-center gap-1 rounded-full border border-accent/40 bg-accent/15 px-2.5 py-0.5 text-[11px] font-semibold text-fg"
+                                >
+                                  <Check className="h-3 w-3 text-accent" aria-hidden="true" />
+                                  Đã ghi nhận hôm nay
+                                </span>
+                              ) : null}
+                            </div>
                             <h3 className="font-display text-xl font-bold text-fg">
-                              {selectedUiDish.name}
+                              {displayDishName}
                             </h3>
                             <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted">
                               <span className="font-semibold text-fg">
-                                {selectedUiDish.restaurant.name}
+                                {displayRestaurantName}
                               </span>
                               <span className="inline-flex items-center gap-1">
                                 <Star
                                   className="h-3.5 w-3.5 text-warn"
                                   aria-hidden="true"
                                 />
-                                {selectedUiDish.restaurant.rating.toFixed(1)} (
-                                {(
-                                  selectedUiDish.restaurant.reviewCount ?? 0
-                                ).toLocaleString('vi-VN')}
-                                )
+                                {displayRating.toFixed(1)}
+                                {displayReviewCount !== null
+                                  ? ` (${displayReviewCount.toLocaleString('vi-VN')})`
+                                  : ''}
                               </span>
                               <span className="inline-flex items-center gap-1">
                                 <MapPin
                                   className="h-3.5 w-3.5 text-accent"
                                   aria-hidden="true"
                                 />
-                                {notificationSuggestion.distanceText} từ{' '}
-                                {anchorName}
+                                {displayDistanceM !== null
+                                  ? `${formatDistance(displayDistanceM)} từ ${anchorName}`
+                                  : `${formatDistance(null)} · ${anchorName}`}
                               </span>
                             </p>
                           </div>
 
-                          {directions ? (
+                          {displayDirections ? (
                             <div className="flex flex-wrap gap-2">
                               <a
-                                href={directions.googleMapsUrl}
+                                href={displayDirections.googleMapsUrl}
                                 target="_blank"
                                 rel="noopener noreferrer"
                                 className="inline-flex min-h-[36px] items-center gap-1.5 rounded-xl bg-gradient-to-br from-accent to-accent-end px-3 py-1.5 text-xs font-semibold text-accent-ink transition-opacity hover:opacity-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
@@ -607,7 +1101,7 @@ export function HomeScreen({
                                 />
                               </a>
                               <a
-                                href={directions.appleMapsUrl}
+                                href={displayDirections.appleMapsUrl}
                                 target="_blank"
                                 rel="noopener noreferrer"
                                 className="inline-flex min-h-[36px] items-center gap-1.5 rounded-xl border border-line bg-surface px-3 py-1.5 text-xs font-semibold text-fg transition-colors hover:border-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
@@ -633,19 +1127,39 @@ export function HomeScreen({
                           )}
                         </div>
 
+                        {liveDetailHref ? (
+                          <div className="mt-3">
+                            <Link
+                              href={liveDetailHref}
+                              data-testid="suggestion-detail-link"
+                              className="inline-flex items-center gap-1.5 text-xs font-semibold text-accent underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+                            >
+                              Xem chi tiết gợi ý
+                              <ExternalLink
+                                className="h-3.5 w-3.5"
+                                aria-hidden="true"
+                              />
+                            </Link>
+                          </div>
+                        ) : null}
+
                         <div
                           className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-line/70 pt-3"
                           data-testid="restaurant-feedback-bar"
                         >
                           <span className="text-xs text-muted">
-                            Quán này có ổn không? (2 lần không hài lòng sẽ tự ẩn riêng cho bạn)
+                            Quán này có ổn không? (2 lần không hài lòng sẽ tự ẩn
+                            riêng cho bạn)
                           </span>
                           <div className="flex items-center gap-2">
                             <Button
                               type="button"
                               variant="secondary"
                               size="sm"
-                              onClick={() => handleFeedback(true)}
+                              disabled={mutatingAction !== null}
+                              onClick={() => {
+                                void handleFeedback(true);
+                              }}
                             >
                               <ThumbsUp className="h-3.5 w-3.5" aria-hidden="true" />
                               Hài lòng
@@ -654,9 +1168,15 @@ export function HomeScreen({
                               type="button"
                               variant="secondary"
                               size="sm"
-                              onClick={() => handleFeedback(false)}
+                              disabled={mutatingAction !== null}
+                              onClick={() => {
+                                void handleFeedback(false);
+                              }}
                             >
-                              <ThumbsDown className="h-3.5 w-3.5" aria-hidden="true" />
+                              <ThumbsDown
+                                className="h-3.5 w-3.5"
+                                aria-hidden="true"
+                              />
                               Không hài lòng
                             </Button>
                           </div>
@@ -668,7 +1188,7 @@ export function HomeScreen({
                         className="divide-y divide-dashed divide-line"
                         aria-label="Lý do gợi ý món ăn"
                       >
-                        {reasons.map((reason) => (
+                        {displayReasons.map((reason) => (
                           <li
                             key={reason}
                             className="flex items-start gap-2.5 py-2.5 text-sm text-fg"
@@ -681,6 +1201,37 @@ export function HomeScreen({
                           </li>
                         ))}
                       </ul>
+                    </div>
+                  ) : mode === 'live' ? (
+                    <div data-testid="suggestion-empty">
+                      <EmptyState
+                        icon={<Filter className="h-5 w-5" />}
+                        title="Không còn món phù hợp"
+                        description="Hiện chưa có món đáp ứng tất cả điều kiện của bạn cho bữa này (có thể do chu kỳ tránh lặp, danh sách món kiêng, ngưỡng đánh giá sao cao hoặc quán phù hợp đã bị bạn ẩn). Hãy thử chọn bữa khác hoặc nới lỏng bộ lọc trong Cài đặt."
+                        action={
+                          <div className="flex flex-wrap justify-center gap-2">
+                            <Link
+                              href="/settings"
+                              className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-gradient-to-br from-accent to-accent-end px-4 py-2 text-xs font-semibold text-accent-ink transition-opacity hover:opacity-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+                            >
+                              <SlidersHorizontal
+                                className="h-3.5 w-3.5"
+                                aria-hidden="true"
+                              />
+                              Điều chỉnh trong Cài đặt
+                            </Link>
+                            <Button
+                              type="button"
+                              variant="secondary"
+                              size="sm"
+                              onClick={handleRetryLive}
+                            >
+                              <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+                              Thử tải lại
+                            </Button>
+                          </div>
+                        }
+                      />
                     </div>
                   ) : (
                     <EmptyState
@@ -705,14 +1256,16 @@ export function HomeScreen({
                   )}
                 </section>
 
-                {/* Candidate ranking */}
-                <div className="border-t border-line pt-5">
-                  <CandidateRanking
-                    mealLabel={mealInfo.label}
-                    candidates={pickResult.all}
-                    selectedDishId={selected?.d.id ?? null}
-                  />
-                </div>
+                {/* Candidate ranking (demo simulator transparency table) */}
+                {mode === 'demo' ? (
+                  <div className="border-t border-line pt-5">
+                    <CandidateRanking
+                      mealLabel={mealInfo.label}
+                      candidates={pickResult.all}
+                      selectedDishId={demoSelected?.d.id ?? null}
+                    />
+                  </div>
+                ) : null}
               </TabsContent>
 
               {/* Tab 2: Theme preview editor */}
@@ -735,81 +1288,140 @@ export function HomeScreen({
 
               {/* Tab 3: Quick filters & history */}
               <TabsContent value="filters" className="space-y-6">
-                <section className="space-y-2.5">
-                  <h2 className="font-display text-sm font-semibold text-fg">
-                    Tránh lặp món
-                  </h2>
-                  <SegmentedControl
-                    ariaLabel="Chu kỳ tránh lặp món"
-                    options={WINDOW_OPTIONS}
-                    value={String(repeatWindowDays) as '7' | '30'}
-                    onChange={(v) => setRepeatWindowDays(v === '30' ? 30 : 7)}
-                  />
-                  <p className="text-xs text-muted">
-                    Các món đã ăn trong {repeatWindowDays} ngày qua sẽ tạm ẩn khỏi danh sách gợi ý.
-                  </p>
-                  <div className="flex flex-wrap gap-2 pt-1">
-                    {history.map((entry) => {
-                      const inWindow = entry.ago < repeatWindowDays;
-                      return (
-                        <span
-                          key={entry.id}
-                          className={`inline-flex items-center rounded-full border border-line bg-bg-2 px-3 py-1 text-xs font-medium text-fg ${inWindow ? '' : 'opacity-50'}`}
-                        >
-                          {dishById.get(entry.id)?.name ?? entry.id} ·{' '}
-                          {entry.ago === 0 ? 'hôm nay' : `${entry.ago} ngày`}
-                        </span>
-                      );
-                    })}
-                  </div>
-                </section>
-
-                <section className="space-y-2.5 border-t border-line pt-5">
-                  <h2 className="font-display text-sm font-semibold text-fg">
-                    Món cần kiêng
-                  </h2>
-                  <p className="text-xs text-muted">
-                    Chạm để bật hoặc tắt các nhóm nguyên liệu muốn tránh.
-                  </p>
-                  <div className="flex flex-wrap gap-2">
-                    {AVOID_KEYS.map((tag) => (
-                      <Chip
-                        key={tag}
-                        selected={avoid.includes(tag)}
-                        onToggle={() => handleToggleAvoid(tag)}
+                {mode === 'live' ? (
+                  <div className="space-y-4">
+                    <div className="space-y-1">
+                      <h2 className="font-display text-sm font-semibold text-fg">
+                        Bộ lọc đang áp dụng cho tài khoản của bạn
+                      </h2>
+                      <p className="text-xs text-muted">
+                        Gợi ý thật từ máy chủ sử dụng cấu hình bạn đã lưu trong
+                        trang Cài đặt.
+                      </p>
+                    </div>
+                    <dl className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                      <div className="rounded-xl border border-line bg-bg-2 p-3">
+                        <dt className="text-[11px] font-semibold tracking-wide text-muted uppercase">
+                          Tránh lặp món
+                        </dt>
+                        <dd className="mt-1 text-sm font-semibold text-fg">
+                          {repeatWindowDays} ngày
+                        </dd>
+                      </div>
+                      <div className="rounded-xl border border-line bg-bg-2 p-3">
+                        <dt className="text-[11px] font-semibold tracking-wide text-muted uppercase">
+                          Ngưỡng đánh giá
+                        </dt>
+                        <dd className="mt-1 text-sm font-semibold text-fg">
+                          Từ {minRating.toFixed(1)} ★
+                        </dd>
+                      </div>
+                      <div className="rounded-xl border border-line bg-bg-2 p-3">
+                        <dt className="text-[11px] font-semibold tracking-wide text-muted uppercase">
+                          Món cần kiêng
+                        </dt>
+                        <dd className="mt-1 text-sm font-semibold text-fg">
+                          {avoid.length > 0
+                            ? avoid.map((tag) => AVOID_LABELS[tag]).join(', ')
+                            : 'Không kiêng'}
+                        </dd>
+                      </div>
+                    </dl>
+                    <div className="flex justify-end border-t border-line pt-4">
+                      <Link
+                        href="/settings"
+                        className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-gradient-to-br from-accent to-accent-end px-4 py-2 text-xs font-semibold text-accent-ink transition-opacity hover:opacity-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
                       >
-                        {AVOID_LABELS[tag]}
-                      </Chip>
-                    ))}
+                        <SlidersHorizontal
+                          className="h-3.5 w-3.5"
+                          aria-hidden="true"
+                        />
+                        Chỉnh sửa trong Cài đặt
+                      </Link>
+                    </div>
                   </div>
-                </section>
+                ) : (
+                  <>
+                    <section className="space-y-2.5">
+                      <h2 className="font-display text-sm font-semibold text-fg">
+                        Tránh lặp món
+                      </h2>
+                      <SegmentedControl
+                        ariaLabel="Chu kỳ tránh lặp món"
+                        options={WINDOW_OPTIONS}
+                        value={String(repeatWindowDays) as '7' | '30'}
+                        onChange={(v) =>
+                          setRepeatWindowDays(v === '30' ? 30 : 7)
+                        }
+                      />
+                      <p className="text-xs text-muted">
+                        Các món đã ăn trong {repeatWindowDays} ngày qua sẽ tạm ẩn
+                        khỏi danh sách gợi ý.
+                      </p>
+                      <div className="flex flex-wrap gap-2 pt-1">
+                        {history.map((entry) => {
+                          const inWindow = entry.ago < repeatWindowDays;
+                          return (
+                            <span
+                              key={entry.id}
+                              className={`inline-flex items-center rounded-full border border-line bg-bg-2 px-3 py-1 text-xs font-medium text-fg ${inWindow ? '' : 'opacity-50'}`}
+                            >
+                              {dishById.get(entry.id)?.name ?? entry.id} ·{' '}
+                              {entry.ago === 0 ? 'hôm nay' : `${entry.ago} ngày`}
+                            </span>
+                          );
+                        })}
+                      </div>
+                    </section>
 
-                <section className="space-y-2.5 border-t border-line pt-5">
-                  <h2 className="font-display text-sm font-semibold text-fg">
-                    Chất lượng quán
-                  </h2>
-                  <Slider
-                    label="Chỉ gợi ý quán từ"
-                    valueDisplay={`${minRating.toFixed(1)} ★`}
-                    value={minRating}
-                    min={3.5}
-                    max={4.8}
-                    step={0.1}
-                    onValueChange={setMinRating}
-                  />
-                </section>
+                    <section className="space-y-2.5 border-t border-line pt-5">
+                      <h2 className="font-display text-sm font-semibold text-fg">
+                        Món cần kiêng
+                      </h2>
+                      <p className="text-xs text-muted">
+                        Chạm để bật hoặc tắt các nhóm nguyên liệu muốn tránh.
+                      </p>
+                      <div className="flex flex-wrap gap-2">
+                        {AVOID_KEYS.map((tag) => (
+                          <Chip
+                            key={tag}
+                            selected={avoid.includes(tag)}
+                            onToggle={() => handleToggleAvoid(tag)}
+                          >
+                            {AVOID_LABELS[tag]}
+                          </Chip>
+                        ))}
+                      </div>
+                    </section>
 
-                <div className="flex justify-end border-t border-line pt-4">
-                  <Button
-                    type="button"
-                    variant="secondary"
-                    size="sm"
-                    onClick={handleResetFilters}
-                  >
-                    <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
-                    Đặt lại bộ lọc
-                  </Button>
-                </div>
+                    <section className="space-y-2.5 border-t border-line pt-5">
+                      <h2 className="font-display text-sm font-semibold text-fg">
+                        Chất lượng quán
+                      </h2>
+                      <Slider
+                        label="Chỉ gợi ý quán từ"
+                        valueDisplay={`${minRating.toFixed(1)} ★`}
+                        value={minRating}
+                        min={3.5}
+                        max={4.8}
+                        step={0.1}
+                        onValueChange={setMinRating}
+                      />
+                    </section>
+
+                    <div className="flex justify-end border-t border-line pt-4">
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        size="sm"
+                        onClick={handleResetFilters}
+                      >
+                        <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+                        Đặt lại bộ lọc
+                      </Button>
+                    </div>
+                  </>
+                )}
               </TabsContent>
             </Tabs>
           </Card>
@@ -817,7 +1429,10 @@ export function HomeScreen({
 
         <footer className="flex flex-wrap items-center justify-between gap-3 border-t border-line pt-4 text-xs text-muted">
           <span>Angiday · Gợi ý món ăn TP.HCM</span>
-          <nav aria-label="Liên kết chân trang" className="flex flex-wrap gap-4">
+          <nav
+            aria-label="Liên kết chân trang"
+            className="flex flex-wrap gap-4"
+          >
             <Link
               href="/welcome"
               className="hover:text-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
