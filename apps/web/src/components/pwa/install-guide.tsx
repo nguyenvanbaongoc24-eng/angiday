@@ -241,7 +241,7 @@ export function InstallGuide({
           effectiveState === 'desktop') && (
           <div className="space-y-3">
             {promptAvailable ? (
-              <div className="flex flex-col gap-3 rounded-xl border border-accent/30 bg-accent/10 p-4 sm:flex-row sm:items-center sm:justify-between">
+              <div className="flex flex-col gap-3 rounded-xl border border-accent/30 bg-accent/10 p-4">
                 <div className="space-y-1">
                   <p className="text-sm font-semibold text-fg">
                     Cài nhanh chỉ với một chạm

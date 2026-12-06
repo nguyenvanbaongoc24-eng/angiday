@@ -121,7 +121,7 @@ export default function WelcomePage() {
           {/* Hero */}
           <section
             aria-labelledby="welcome-hero-heading"
-            className="rounded-3xl border border-line bg-surface p-6 shadow-sm sm:p-10"
+            className="rounded-3xl border border-line bg-surface p-6 shadow-sm"
           >
             <div className="max-w-2xl space-y-5">
               <span className="inline-flex items-center rounded-full border border-line bg-surface-2 px-3 py-1 text-xs font-medium text-accent">
@@ -273,7 +273,7 @@ export default function WelcomePage() {
                 </div>
                 <Link
                   href="/install"
-                  className="mt-3 inline-flex min-h-[44px] shrink-0 items-center justify-center gap-2 rounded-xl border border-line bg-surface-2 px-4 py-2 text-sm font-semibold text-fg transition-colors hover:border-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent sm:mt-0"
+                  className="mt-1 inline-flex min-h-[44px] shrink-0 items-center justify-center gap-2 rounded-xl border border-line bg-surface-2 px-4 py-2 text-sm font-semibold text-fg transition-colors hover:border-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
                 >
                   <Smartphone
                     className="h-4 w-4 text-accent"

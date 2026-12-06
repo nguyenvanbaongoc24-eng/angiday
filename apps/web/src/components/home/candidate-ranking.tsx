@@ -64,7 +64,7 @@ export function CandidateRanking({
               data-candidate-status={
                 isDropped ? 'dropped' : isSelected ? 'selected' : 'eligible'
               }
-              className="grid grid-cols-1 gap-1.5 py-2.5 text-[13px] sm:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)] sm:items-center sm:gap-3"
+              className="grid grid-cols-1 gap-1.5 py-2.5 text-[13px]"
             >
               <div className="flex min-w-0 flex-wrap items-center gap-1.5">
                 <span
@@ -85,7 +85,7 @@ export function CandidateRanking({
               </div>
 
               {isDropped ? (
-                <span className="text-xs font-medium text-bad sm:text-right">
+                <span className="text-xs font-medium text-bad">
                   {item.drop}
                 </span>
               ) : (

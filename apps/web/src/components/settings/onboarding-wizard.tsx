@@ -278,7 +278,7 @@ export function OnboardingWizard({
                   <p className="text-sm text-muted">
                     Đặt khung giờ ăn thường ngày (múi giờ Việt Nam) và thời điểm muốn nhận thông báo trước bữa.
                   </p>
-                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                  <div className="grid grid-cols-1 gap-3">
                     <TimeInput
                       label="Bữa sáng"
                       value={settings.mealTimes.sang}
