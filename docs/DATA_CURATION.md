@@ -81,17 +81,29 @@ pnpm data:check
 ```
 Lệnh sẽ kiểm tra `data/restaurants.template.csv` và `data/restaurants.csv` (nếu có), báo lỗi chi tiết theo từng số dòng bằng tiếng Việt và làm fail CI nếu có lỗi.
 
-### Bước 4: Xuất SQL upsert idempotent để nạp lên Supabase Cloud
-```bash
-# Kiểm tra CSV trước
-pnpm data:check
-# Sinh file SQL upsert idempotent theo `restaurants.slug`
-pnpm data:sql --in=data/restaurants.csv --out=data/restaurants.upsert.sql
-# Hoặc chạy thử với 3 dòng mẫu (is_placeholder=true):
-pnpm data:sql --template --stdout
-```
-- Script chỉ sinh SQL khi CSV vượt qua `pnpm data:check` với 0 lỗi.
-- Câu lệnh dùng `INSERT ... ON CONFLICT (slug) DO UPDATE` nên có thể dán chạy lại nhiều lần trong **Supabase Dashboard → SQL Editor** mà không tạo quán trùng.
+### Bước 4: Nạp danh mục món (`dishes`) & xuất SQL quán lên Supabase Cloud
+1. **Nạp danh mục 21 món chuẩn (`public.dishes`) trước (bắt buộc chạy 1 lần trên Cloud mới):**
+   ```bash
+   pnpm data:sql --dishes --out=data/dishes.upsert.sql
+   # Hoặc in thẳng ra stdout:
+   pnpm data:sql --dishes --stdout
+   ```
+2. *(Tùy chọn cho giai đoạn thử nghiệm khi chưa có đủ quán thật)* **Nạp 21 quán minh họa từ seed** (được đánh dấu cứng `is_placeholder = true`, `lat/lng = NULL`, `verified_at = NULL`, giao diện tiếp tục hiện nhãn **"Dữ liệu quán minh họa"** và **"Đang xác minh vị trí quán"**):
+   ```bash
+   pnpm data:sql --demo-restaurants --out=data/demo-restaurants.upsert.sql
+   ```
+   > **Quan trọng:** Khi đã có danh sách quán thật (bước 3 dưới đây), hãy chạy `pnpm data:sql --remove-placeholders` ở **Bước 5** để xóa hẳn (hoặc ẩn nếu còn lịch sử `suggestions`/`feedback`) toàn bộ quán minh họa.
+3. **Xuất SQL upsert idempotent cho quán thật từ `data/restaurants.csv`:**
+   ```bash
+   # Kiểm tra CSV trước
+   pnpm data:check
+   # Sinh file SQL upsert idempotent theo `restaurants.slug`
+   pnpm data:sql --in=data/restaurants.csv --out=data/restaurants.upsert.sql
+   # Hoặc chạy thử với 3 dòng mẫu (is_placeholder=true):
+   pnpm data:sql --template --stdout
+   ```
+- Script chỉ sinh SQL quán thật khi CSV vượt qua `pnpm data:check` với 0 lỗi.
+- Câu lệnh dùng `INSERT ... ON CONFLICT (slug) DO UPDATE` (và `ON CONFLICT (id) DO UPDATE` cho `dishes`) nên có thể dán chạy lại nhiều lần trong **Supabase Dashboard → SQL Editor** mà không tạo bản ghi trùng.
 - **Không sửa `supabase/seed.sql`** (file đó chỉ dành cho database local & CI pgTAP).
 
 ### Bước 5: Gỡ quán minh họa an toàn sau khi đã nạp quán thật

@@ -3,6 +3,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
+  generateDemoRestaurantsUpsertSql,
+  generateDishesUpsertSql,
   generateRemovePlaceholdersSql,
   generateRestaurantsUpsertSql,
 } from './restaurants-to-sql.mjs';
@@ -78,6 +80,46 @@ describe('T3 restaurants-to-sql idempotent upsert generator', () => {
     const cliOut = execFileSync(
       process.execPath,
       [path.resolve(process.cwd(), 'scripts/restaurants-to-sql.mjs'), '--remove-placeholders', '--stdout'],
+      { encoding: 'utf8' },
+    );
+    expect(cliOut).toBe(sql);
+  });
+
+  it('generates idempotent upsert SQL for all 21 dishes via --dishes', () => {
+    const seed = JSON.parse(fs.readFileSync(SEED_PATH, 'utf8'));
+    const sql = generateDishesUpsertSql(seed);
+    expect(sql).toContain('begin;');
+    expect(sql).toContain('commit;');
+    expect(sql).toContain('insert into public.dishes');
+    expect(sql).toContain('on conflict (id) do update set');
+    const insertMatches = sql.match(/insert into public\.dishes /g) ?? [];
+    expect(insertMatches).toHaveLength(21);
+
+    const cliOut = execFileSync(
+      process.execPath,
+      [path.resolve(process.cwd(), 'scripts/restaurants-to-sql.mjs'), '--dishes', '--stdout'],
+      { encoding: 'utf8' },
+    );
+    expect(cliOut).toBe(sql);
+  });
+
+  it('generates 21 placeholder demo restaurants + dish_restaurants via --demo-restaurants', () => {
+    const seed = JSON.parse(fs.readFileSync(SEED_PATH, 'utf8'));
+    const sql = generateDemoRestaurantsUpsertSql(seed);
+    expect(sql).toContain('begin;');
+    expect(sql).toContain('commit;');
+    expect(sql).toContain("'demo-phobo'");
+    expect(sql).toContain('NULL, NULL, NULL, true, false)');
+    expect(sql).toContain('is_placeholder = true,');
+    expect(sql).toContain('insert into public.dish_restaurants (dish_id, restaurant_id)');
+    const restaurantInserts = sql.match(/insert into public\.restaurants /g) ?? [];
+    const linkInserts = sql.match(/insert into public\.dish_restaurants /g) ?? [];
+    expect(restaurantInserts).toHaveLength(21);
+    expect(linkInserts).toHaveLength(21);
+
+    const cliOut = execFileSync(
+      process.execPath,
+      [path.resolve(process.cwd(), 'scripts/restaurants-to-sql.mjs'), '--demo-restaurants', '--stdout'],
       { encoding: 'utf8' },
     );
     expect(cliOut).toBe(sql);
