@@ -75,8 +75,8 @@ const PRIVACY_PILLARS = [
 
 export default function WelcomePage() {
   return (
-    <div className="min-h-screen px-4 py-6 sm:px-6 lg:px-8">
-      <div className="mx-auto flex w-full max-w-4xl flex-col gap-10">
+    <div className="min-h-screen px-4 py-6">
+      <div className="mx-auto flex w-full max-w-[430px] flex-col gap-8">
         {/* Top bar */}
         <header className="flex flex-wrap items-center justify-between gap-3">
           <Link
@@ -121,7 +121,7 @@ export default function WelcomePage() {
           {/* Hero */}
           <section
             aria-labelledby="welcome-hero-heading"
-            className="rounded-3xl border border-line bg-surface p-6 shadow-sm sm:p-10"
+            className="rounded-3xl border border-line bg-surface p-6 shadow-sm"
           >
             <div className="max-w-2xl space-y-5">
               <span className="inline-flex items-center rounded-full border border-line bg-surface-2 px-3 py-1 text-xs font-medium text-accent">
@@ -175,7 +175,7 @@ export default function WelcomePage() {
               </p>
             </div>
 
-            <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+            <div className="grid grid-cols-1 gap-4">
               {HOW_IT_WORKS.map((item) => {
                 const Icon = item.icon;
                 return (
@@ -230,7 +230,7 @@ export default function WelcomePage() {
               </Link>
             </div>
 
-            <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+            <div className="grid grid-cols-1 gap-4">
               {PRIVACY_PILLARS.map((pillar) => {
                 const Icon = pillar.icon;
                 return (
@@ -260,7 +260,7 @@ export default function WelcomePage() {
           {/* PWA Install CTA */}
           <section aria-labelledby="pwa-cta-heading">
             <Card>
-              <CardHeader className="sm:flex-row sm:items-center sm:justify-between">
+              <CardHeader className="flex-col gap-3">
                 <div className="space-y-1">
                   <CardTitle id="pwa-cta-heading" as="h2" className="text-lg">
                     Cài Angiday lên Màn hình chính điện thoại
@@ -273,7 +273,7 @@ export default function WelcomePage() {
                 </div>
                 <Link
                   href="/install"
-                  className="mt-3 inline-flex min-h-[44px] shrink-0 items-center justify-center gap-2 rounded-xl border border-line bg-surface-2 px-4 py-2 text-sm font-semibold text-fg transition-colors hover:border-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent sm:mt-0"
+                  className="mt-1 inline-flex min-h-[44px] shrink-0 items-center justify-center gap-2 rounded-xl border border-line bg-surface-2 px-4 py-2 text-sm font-semibold text-fg transition-colors hover:border-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
                 >
                   <Smartphone
                     className="h-4 w-4 text-accent"

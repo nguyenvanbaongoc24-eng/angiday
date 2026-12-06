@@ -213,8 +213,8 @@ export function SettingsScreen({
   };
 
   return (
-    <div className="min-h-screen px-4 py-6 pb-14 sm:px-6 lg:px-8">
-      <div className="mx-auto flex w-full max-w-2xl flex-col gap-6">
+    <div className="min-h-screen px-4 py-6 pb-14">
+      <div className="mx-auto flex w-full max-w-[430px] flex-col gap-5">
         <header className="flex flex-wrap items-center justify-between gap-3">
           <Link
             href="/"
@@ -289,7 +289,7 @@ export function SettingsScreen({
               <CardTitle className="text-base">Giờ ăn &amp; nhắc trước</CardTitle>
             </CardHeader>
             <CardContent className="space-y-4">
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+              <div className="grid grid-cols-1 gap-3">
                 <TimeInput
                   label="Sáng"
                   value={settings.mealTimes.sang}

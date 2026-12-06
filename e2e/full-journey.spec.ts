@@ -5,8 +5,7 @@ import { setMockSupabaseSession } from './auth-helper';
 const VIEWPORTS = [
   { name: '360', width: 360, height: 800 },
   { name: '390', width: 390, height: 844 },
-  { name: '768', width: 768, height: 1024 },
-  { name: '1280', width: 1280, height: 900 },
+  { name: '430', width: 430, height: 932 },
 ] as const;
 
 const ROUTES = [
@@ -26,7 +25,7 @@ test.describe('A3.1 Full user journey & accessibility verification', () => {
   }) => {
     await setMockSupabaseSession(context);
     await page.emulateMedia({ reducedMotion: 'reduce' });
-    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.setViewportSize({ width: 390, height: 844 });
 
     await page.route('https://nominatim.openstreetmap.org/**', async (route) => {
       await route.fulfill({

@@ -183,8 +183,8 @@ export function OnboardingWizard({
   const CurrentIcon = STEP_META[step - 1]?.icon ?? UtensilsCrossed;
 
   return (
-    <div className="min-h-screen px-4 py-6 sm:px-6 lg:px-8">
-      <div className="mx-auto flex w-full max-w-2xl flex-col gap-6">
+    <div className="min-h-screen px-4 py-6">
+      <div className="mx-auto flex w-full max-w-[430px] flex-col gap-5">
         <header className="flex flex-wrap items-center justify-between gap-3">
           <Link
             href="/"
@@ -278,7 +278,7 @@ export function OnboardingWizard({
                   <p className="text-sm text-muted">
                     Đặt khung giờ ăn thường ngày (múi giờ Việt Nam) và thời điểm muốn nhận thông báo trước bữa.
                   </p>
-                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                  <div className="grid grid-cols-1 gap-3">
                     <TimeInput
                       label="Bữa sáng"
                       value={settings.mealTimes.sang}

@@ -7,7 +7,7 @@ test.describe('A4.4 Auth UI & Delete Account connected to C2.1', () => {
     context,
   }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
-    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.setViewportSize({ width: 390, height: 844 });
 
     const consoleErrors: string[] = [];
     page.on('console', (msg) => {

@@ -146,12 +146,12 @@ test.describe('A2.2 PWA shell, manifest, and install guidance', () => {
     await androidContext.close();
   });
 
-  test('passes axe-core and zero horizontal overflow at 360px and 1280px in dark & light', async ({
+  test('passes axe-core and zero horizontal overflow at 360/390/430px in dark & light', async ({
     page,
   }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
 
-    for (const width of [360, 1280]) {
+    for (const width of [360, 390, 430]) {
       await page.setViewportSize({ width, height: 860 });
       await page.goto('/install', { waitUntil: 'networkidle' });
 
@@ -176,7 +176,7 @@ test.describe('A2.2 PWA shell, manifest, and install guidance', () => {
 });
 
 test.describe('A5.2 Landing / Welcome page (/welcome)', () => {
-  test('renders honest copy, zero data-collection forms, key links, and passes axe at 360/390/768/1280px in dark & light', async ({
+  test('renders honest copy, zero data-collection forms, key links, and passes axe at 360/390/430px in dark & light', async ({
     page,
   }) => {
     const consoleErrors: string[] = [];
@@ -187,7 +187,7 @@ test.describe('A5.2 Landing / Welcome page (/welcome)', () => {
 
     await page.emulateMedia({ reducedMotion: 'reduce' });
 
-    for (const width of [360, 390, 768, 1280]) {
+    for (const width of [360, 390, 430]) {
       await page.setViewportSize({ width, height: 860 });
       await page.goto('/welcome', { waitUntil: 'networkidle' });
 

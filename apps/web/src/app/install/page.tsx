@@ -20,8 +20,8 @@ export default async function InstallPage() {
     .some((c) => c.name.startsWith('sb-') && c.name.includes('auth-token'));
 
   return (
-    <div className="min-h-screen px-4 py-6 sm:px-6 lg:px-8">
-      <div className="mx-auto flex w-full max-w-2xl flex-col gap-6">
+    <div className="min-h-screen px-4 py-6">
+      <div className="mx-auto flex w-full max-w-[430px] flex-col gap-5">
         <header className="flex flex-wrap items-center justify-between gap-3">
           <Link
             href="/"
