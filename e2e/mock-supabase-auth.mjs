@@ -12,6 +12,13 @@ const TOKEN_USERS = new Map([
     'e2e-home-api-token',
     { id: '00000000-0000-4000-8000-000000000002', email: 'home-api@angiday.vn' },
   ],
+  [
+    'e2e-settings-f4-token',
+    {
+      id: '00000000-0000-4000-8000-000000000003',
+      email: 'settings-f4@angiday.vn',
+    },
+  ],
 ]);
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
