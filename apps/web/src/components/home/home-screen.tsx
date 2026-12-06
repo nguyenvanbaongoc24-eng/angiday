@@ -19,6 +19,7 @@ import {
   ThumbsUp,
 } from 'lucide-react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import * as React from 'react';
 import {
   DEFAULT_LOCKSCREEN_PREFS,
@@ -32,10 +33,11 @@ import {
   type DishIllustrationData,
   type NotificationSuggestion,
 } from '../lockscreen';
-import type {
-  LeadMinutes,
-  MealAnchorMappings,
-  UserSettingsRecord,
+import {
+  SettingsApiError,
+  type LeadMinutes,
+  type MealAnchorMappings,
+  type UserSettingsRecord,
 } from '../settings/settings-contract';
 import {
   clearLegacyLocalSettings,
@@ -150,6 +152,7 @@ export interface HomeScreenProps {
 }
 
 type HomeMode = 'live' | 'demo';
+type OnboardingGate = 'checking' | 'redirecting' | 'ready';
 
 interface LiveErrorState {
   kind: 'anchor_missing' | 'error';
@@ -161,8 +164,12 @@ export function HomeScreen({
   dishes = SEED_DISHES,
   isAuthenticated = false,
 }: HomeScreenProps) {
+  const router = useRouter();
   const [mode, setMode] = React.useState<HomeMode>(
     isAuthenticated ? 'live' : 'demo',
+  );
+  const [onboardingGate, setOnboardingGate] = React.useState<OnboardingGate>(
+    isAuthenticated ? 'checking' : 'ready',
   );
   const [meal, setMeal] = React.useState<Meal>('trua');
   const [weather, setWeather] = React.useState<Weather>('mua');
@@ -215,17 +222,27 @@ export function HomeScreen({
 
   React.useEffect(() => {
     setMode(isAuthenticated ? 'live' : 'demo');
+    setOnboardingGate(isAuthenticated ? 'checking' : 'ready');
     setLiveLoading(isAuthenticated);
   }, [isAuthenticated]);
 
   React.useEffect(() => {
     clearLegacyLocalSettings();
-    if (mode !== 'live') return;
+    if (mode !== 'live') {
+      setOnboardingGate('ready');
+      return;
+    }
     let active = true;
+    setOnboardingGate('checking');
     settingsRepository
       .loadAsync()
       .then((saved) => {
         if (!active) return;
+        if (!saved.settings.onboardingCompleted) {
+          setOnboardingGate('redirecting');
+          router.replace('/onboarding');
+          return;
+        }
         loadedSettingsRef.current = saved.settings;
         setAvoid(saved.settings.avoid);
         setRepeatWindowDays(saved.settings.repeatWindowDays);
@@ -242,17 +259,28 @@ export function HomeScreen({
           home: home || 'Nhà',
           work: work || 'Công ty',
         });
+        setOnboardingGate('ready');
       })
-      .catch(() => {
-        // Keep defaults if remote settings are unavailable.
+      .catch((error: unknown) => {
+        if (!active) return;
+        if (error instanceof SettingsApiError && error.status === 401) {
+          setMode('demo');
+          setLivePayload(null);
+          setLiveError(null);
+          setLiveLoading(false);
+          setOnboardingGate('ready');
+          return;
+        }
+        // Keep defaults and continue loading suggestion on transient settings failure.
+        setOnboardingGate('ready');
       });
     return () => {
       active = false;
     };
-  }, [mode]);
+  }, [mode, router]);
 
   React.useEffect(() => {
-    if (mode !== 'live') return;
+    if (mode !== 'live' || onboardingGate !== 'ready') return;
     const controller = new AbortController();
     let active = true;
 
@@ -310,7 +338,7 @@ export function HomeScreen({
       active = false;
       controller.abort();
     };
-  }, [mode, meal, reloadTick]);
+  }, [mode, onboardingGate, meal, reloadTick]);
 
   React.useEffect(() => {
     return () => {
@@ -418,7 +446,10 @@ export function HomeScreen({
 
   const activeHasSuggestion =
     mode === 'live'
-      ? Boolean(liveSuggestion) && !liveLoading && !liveError
+      ? onboardingGate === 'ready' &&
+        Boolean(liveSuggestion) &&
+        !liveLoading &&
+        !liveError
       : Boolean(demoSelected && demoSelectedUiDish);
 
   const activeIsPlaceholder =
@@ -961,7 +992,7 @@ export function HomeScreen({
                     </div>
                   </div>
 
-                  {mode === 'live' && liveLoading ? (
+                  {mode === 'live' && (onboardingGate !== 'ready' || liveLoading) ? (
                     <div
                       role="status"
                       aria-live="polite"
@@ -974,11 +1005,14 @@ export function HomeScreen({
                       />
                       <div className="space-y-1">
                         <p className="text-sm font-semibold text-fg">
-                          Đang tìm món phù hợp cho {mealInfo.label.toLowerCase()}...
+                          {onboardingGate === 'redirecting'
+                            ? 'Đang chuyển tới trang thiết lập ban đầu...'
+                            : `Đang tìm món phù hợp cho ${mealInfo.label.toLowerCase()}...`}
                         </p>
                         <p className="text-xs text-muted">
-                          Đang kiểm tra thời tiết, ngày âm lịch và quán ăn gần điểm
-                          neo của bạn.
+                          {onboardingGate === 'redirecting'
+                            ? 'Hoàn tất 4 bước ngắn để nhận gợi ý phù hợp với bạn.'
+                            : 'Đang kiểm tra thời tiết, ngày âm lịch và quán ăn gần điểm neo của bạn.'}
                         </p>
                       </div>
                     </div>

@@ -71,6 +71,19 @@ const HOME_API_SESSION = {
   email: 'home-api@angiday.vn',
 };
 
+const COMPLETED_SETTINGS_PAYLOAD = {
+  settings: {
+    avoid: ['noitang'],
+    mealTimes: { sang: '07:30', trua: '12:00', toi: '19:00' },
+    leadMinutes: 30,
+    repeatWindowDays: 7,
+    minRating: 4.0,
+    locationConsentGranted: true,
+    locationConsentUpdatedAt: '2026-12-06T00:00:00.000Z',
+    onboardingCompleted: true,
+  },
+};
+
 test.describe('F2 Home screen connected to real suggestion APIs', () => {
   test.use({ serviceWorkers: 'block' });
 
@@ -93,12 +106,21 @@ test.describe('F2 Home screen connected to real suggestion APIs', () => {
     expect(apiRes.status()).toBe(401);
   });
 
-  test('authenticated session receiving 401 from /api/suggestion falls back to preview banner', async ({
+  test('authenticated session receiving 401 from /api/settings & /api/suggestion falls back to preview banner', async ({
     page,
     context,
   }) => {
     await setMockSupabaseSession(context, HOME_API_SESSION);
     await page.setViewportSize({ width: 390, height: 844 });
+    let settingsCalls = 0;
+    await page.route('**/api/settings', async (route) => {
+      settingsCalls += 1;
+      await route.fulfill({
+        status: 401,
+        contentType: 'application/json',
+        body: JSON.stringify({ error: 'Vui lòng đăng nhập.' }),
+      });
+    });
     await page.route('**/api/suggestion?*', async (route) => {
       await route.fulfill({
         status: 401,
@@ -107,12 +129,14 @@ test.describe('F2 Home screen connected to real suggestion APIs', () => {
       });
     });
 
-    await page.goto('/', { waitUntil: 'networkidle' });
+    await page.goto('/', { waitUntil: 'domcontentloaded' });
 
+    await expect(page).toHaveURL(/\/$/);
     await expect(page.getByTestId('demo-mode-banner')).toContainText(
       'Bản xem thử, đăng nhập để dùng thật',
     );
     await expect(page.getByTestId('current-suggestion')).toBeVisible();
+    expect(settingsCalls).toBe(1);
   });
 
   test('mocked live API flow: loading, verified directions & /s/{id}, shuffle -> placeholder, history, feedback block reload, meal switch', async ({
@@ -121,6 +145,14 @@ test.describe('F2 Home screen connected to real suggestion APIs', () => {
   }) => {
     await setMockSupabaseSession(context, HOME_API_SESSION);
     await page.setViewportSize({ width: 390, height: 844 });
+
+    await page.route('**/api/settings', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify(COMPLETED_SETTINGS_PAYLOAD),
+      });
+    });
 
     let getCount = 0;
     const requestedMeals: string[] = [];
@@ -235,6 +267,14 @@ test.describe('F2 Home screen connected to real suggestion APIs', () => {
   }) => {
     await setMockSupabaseSession(context, HOME_API_SESSION);
     await page.setViewportSize({ width: 390, height: 844 });
+
+    await page.route('**/api/settings', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify(COMPLETED_SETTINGS_PAYLOAD),
+      });
+    });
 
     let step = 0;
     await page.route('**/api/suggestion?*', async (route) => {
@@ -364,5 +404,61 @@ test.describe('F2 Home screen connected to real suggestion APIs', () => {
       },
     });
     expect(feedbackRes.status()).toBe(201);
+  });
+
+  test('F3: redirects authenticated user with null settings or onboardingCompleted=false to /onboarding', async ({
+    page,
+    context,
+  }) => {
+    await setMockSupabaseSession(context, HOME_API_SESSION);
+    await page.setViewportSize({ width: 390, height: 844 });
+
+    // Case 1: brand-new user (GET /api/settings returns { settings: null })
+    await page.route('**/api/settings', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ settings: null }),
+      });
+    });
+    await page.goto('/');
+    await page.waitForURL('**/onboarding');
+
+    // Case 2: onboardingCompleted explicitly false
+    await page.unroute('**/api/settings');
+    await page.route('**/api/settings', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          settings: {
+            ...COMPLETED_SETTINGS_PAYLOAD.settings,
+            onboardingCompleted: false,
+          },
+        }),
+      });
+    });
+    await page.goto('/');
+    await page.waitForURL('**/onboarding');
+
+    // Case 3: onboardingCompleted true -> stays on /
+    await page.unroute('**/api/settings');
+    await page.route('**/api/settings', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify(COMPLETED_SETTINGS_PAYLOAD),
+      });
+    });
+    await page.route('**/api/suggestion?*', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify(VERIFIED_SUGGESTION),
+      });
+    });
+    await page.goto('/');
+    await expect(page.getByTestId('current-suggestion')).toBeVisible();
+    await expect(page).toHaveURL(/\/$/);
   });
 });
