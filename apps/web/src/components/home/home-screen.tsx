@@ -821,7 +821,18 @@ export function HomeScreen({
               />
               Cài ứng dụng
             </Link>
-            <AuthHeaderControl />
+            <AuthHeaderControl
+              isAuthenticated={mode === 'live'}
+              onSignedOut={() => {
+                setMode('demo');
+                setLivePayload(null);
+                setLiveError(null);
+                setLiveLoading(false);
+                setOnboardingGate('ready');
+                toast.show('Đã đăng xuất tài khoản.', 'info');
+              }}
+              onSignOutError={(msg) => toast.show(msg, 'warn')}
+            />
             <ThemeToggle />
           </div>
         </header>
