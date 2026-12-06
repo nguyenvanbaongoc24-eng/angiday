@@ -206,6 +206,8 @@ export function HomeScreen({
   const loadedSettingsRef = React.useRef<UserSettingsRecord | undefined>(
     undefined,
   );
+  const activeMealRef = React.useRef<Meal>(meal);
+  activeMealRef.current = meal;
   const themeDebounceRef = React.useRef<ReturnType<typeof setTimeout> | null>(
     null,
   );
@@ -499,13 +501,16 @@ export function HomeScreen({
     }
 
     if (mutatingAction) return;
+    const requestMeal = meal;
     setMutatingAction('shuffle');
     try {
-      const nextPayload = await shuffleSuggestion(meal);
+      const nextPayload = await shuffleSuggestion(requestMeal);
+      if (activeMealRef.current !== requestMeal) return;
       setLivePayload(nextPayload);
       setLiveError(null);
       setEatenDishId(null);
     } catch (error: unknown) {
+      if (activeMealRef.current !== requestMeal) return;
       if (error instanceof SuggestionApiError) {
         if (error.status === 401) {
           setMode('demo');
@@ -1015,7 +1020,7 @@ export function HomeScreen({
                       <EmptyState
                         icon={<AlertCircle className="h-5 w-5" />}
                         title="Không thể tải gợi ý lúc này"
-                        description={`${liveError.message} Hãy kiểm tra kết nối mạng hoặc bấm Thử lại sau vài giây.`}
+                        description={`${liveError.message} Bạn có thể kiểm tra kết nối mạng rồi bấm nút bên dưới.`}
                         action={
                           <Button
                             type="button"

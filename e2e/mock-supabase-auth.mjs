@@ -5,7 +5,14 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const PORT = Number(process.env.MOCK_SUPABASE_PORT || 54399);
-const MOCK_USER_ID = '00000000-0000-4000-8000-000000000001';
+const DEFAULT_USER_ID = '00000000-0000-4000-8000-000000000001';
+const TOKEN_USERS = new Map([
+  ['e2e-valid-token', { id: DEFAULT_USER_ID, email: 'ngoc@angiday.vn' }],
+  [
+    'e2e-home-api-token',
+    { id: '00000000-0000-4000-8000-000000000002', email: 'home-api@angiday.vn' },
+  ],
+]);
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const SEED_PATH = path.resolve(__dirname, '../data/dishes.seed.json');
@@ -16,15 +23,19 @@ const SEED_DISHES = SEED_DATA.dishes.map((d) => ({
   name: d.name,
   meals: d.meals,
   temp: d.temp,
-  is_veg: Boolean(d.veg),
-  avoid_tags: Array.isArray(d.avoid) ? d.avoid : [],
+  is_veg: Boolean(d.is_veg ?? d.veg),
+  avoid_tags: Array.isArray(d.avoid_tags)
+    ? d.avoid_tags
+    : Array.isArray(d.avoid)
+      ? d.avoid
+      : [],
 }));
 
 const SEED_RESTAURANTS = SEED_DATA.dishes.map((d, index) => ({
   id: `20000000-0000-4000-8000-${String(index + 1).padStart(12, '0')}`,
   name: d.restaurant.name,
   rating: Number(d.restaurant.rating),
-  review_count: Number(d.restaurant.reviewCount ?? 150),
+  review_count: Number(d.restaurant.review_count ?? d.restaurant.reviewCount ?? 150),
   lat: null,
   lng: null,
   verified_at: null,
@@ -39,21 +50,26 @@ const SEED_LINKS = SEED_DATA.dishes.map((d, index) => ({
 
 /**
  * Lightweight local mock Supabase Auth + PostgREST server for Playwright e2e verification.
- * Supports:
- * - C2.1 Auth middleware (`/auth/v1/user`, `/auth/v1/otp`, `/auth/v1/logout`)
- * - C2.2 Settings, Anchors & Meal-Anchors persistence (`/rest/v1/user_settings`,
- *   `/rest/v1/anchors`, `/rest/v1/meal_anchors`, `/rest/v1/rpc/replace_keyed_anchors`)
- * - C2.3/F2 Catalog, Suggestions, History & Feedback (`/rest/v1/dishes`,
- *   `/rest/v1/restaurants`, `/rest/v1/dish_restaurants`, `/rest/v1/eat_history`,
- *   `/rest/v1/suggestions`, `/rest/v1/feedback`, `/rest/v1/rpc/reserve_weather_units`)
+ * State is isolated per authenticated user ID so parallel Playwright specs never collide.
  */
-let storedSettings = null;
-let storedAnchors = [];
-let storedMappings = [];
-let storedHistory = [];
-let storedSuggestions = [];
-let storedFeedback = [];
+const userStores = new Map();
 let seqId = 1;
+
+function getStore(userId) {
+  let store = userStores.get(userId);
+  if (!store) {
+    store = {
+      settings: null,
+      anchors: [],
+      mappings: [],
+      history: [],
+      suggestions: [],
+      feedback: [],
+    };
+    userStores.set(userId, store);
+  }
+  return store;
+}
 
 function readBody(req) {
   return new Promise((resolve) => {
@@ -82,22 +98,29 @@ function eqFilter(searchParams, key) {
   return raw.slice(3);
 }
 
+function resolveUser(authHeader) {
+  if (!authHeader.startsWith('Bearer ')) return null;
+  const token = authHeader.slice('Bearer '.length);
+  return TOKEN_USERS.get(token) ?? null;
+}
+
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url || '/', `http://127.0.0.1:${PORT}`);
   const pathname = url.pathname;
   const auth = req.headers.authorization || '';
-  const isAuthed = auth === 'Bearer e2e-valid-token';
+  const user = resolveUser(auth);
+  const isAuthed = Boolean(user);
   const isService = auth === 'Bearer e2e-service-role-key';
   const accept = req.headers.accept || '';
   const wantsObject = accept.includes('application/vnd.pgrst.object+json');
 
   if (pathname === '/auth/v1/user') {
-    if (isAuthed) {
+    if (user) {
       return sendJson(res, 200, {
-        id: MOCK_USER_ID,
+        id: user.id,
         aud: 'authenticated',
         role: 'authenticated',
-        email: 'ngoc@angiday.vn',
+        email: user.email,
       });
     }
     return sendJson(res, 401, { message: 'Invalid JWT' });
@@ -122,78 +145,83 @@ const server = http.createServer(async (req, res) => {
   }
 
   if (pathname === '/rest/v1/user_settings') {
-    if (!isAuthed) return sendJson(res, 401, { message: 'Unauthorized' });
+    if (!user) return sendJson(res, 401, { message: 'Unauthorized' });
+    const store = getStore(user.id);
     if (req.method === 'GET') {
       if (wantsObject) {
-        return sendJson(res, 200, storedSettings);
+        return sendJson(res, 200, store.settings);
       }
-      return sendJson(res, 200, storedSettings ? [storedSettings] : []);
+      return sendJson(res, 200, store.settings ? [store.settings] : []);
     }
     if (req.method === 'POST' || req.method === 'PATCH') {
       const body = await readBody(req);
       const row = Array.isArray(body) ? body[0] : body;
-      storedSettings = {
-        ...storedSettings,
+      store.settings = {
+        ...store.settings,
         ...row,
-        user_id: MOCK_USER_ID,
+        user_id: user.id,
         location_consent_updated_at: row?.location_consent_granted
           ? new Date().toISOString()
-          : storedSettings?.location_consent_updated_at ?? null,
+          : store.settings?.location_consent_updated_at ?? null,
       };
-      if (!storedSettings.location_consent_granted) {
-        storedAnchors = storedAnchors.map((a) => ({ ...a, lat: null, lng: null }));
+      if (!store.settings.location_consent_granted) {
+        store.anchors = store.anchors.map((a) => ({ ...a, lat: null, lng: null }));
       }
-      return sendJson(res, 201, [storedSettings]);
+      return sendJson(res, 201, [store.settings]);
     }
     if (req.method === 'DELETE') {
-      storedSettings = null;
-      storedAnchors = storedAnchors.map((a) => ({ ...a, lat: null, lng: null }));
+      store.settings = null;
+      store.anchors = store.anchors.map((a) => ({ ...a, lat: null, lng: null }));
       return sendJson(res, 200, []);
     }
   }
 
   if (pathname === '/rest/v1/anchors') {
-    if (!isAuthed) return sendJson(res, 401, { message: 'Unauthorized' });
+    if (!user) return sendJson(res, 401, { message: 'Unauthorized' });
+    const store = getStore(user.id);
     if (req.method === 'GET') {
-      return sendJson(res, 200, storedAnchors);
+      return sendJson(res, 200, store.anchors);
     }
   }
 
   if (pathname === '/rest/v1/rpc/replace_keyed_anchors' && req.method === 'POST') {
-    if (!isAuthed) return sendJson(res, 401, { message: 'Unauthorized' });
+    if (!user) return sendJson(res, 401, { message: 'Unauthorized' });
+    const store = getStore(user.id);
     const body = await readBody(req);
     const items = Array.isArray(body?.items) ? body.items : [];
     const hasCoords = items.some((i) => i.lat !== null || i.lng !== null);
-    if (hasCoords && !storedSettings?.location_consent_granted) {
+    if (hasCoords && !store.settings?.location_consent_granted) {
       return sendJson(res, 400, {
         code: '23514',
         message: 'location consent required',
       });
     }
-    storedAnchors = items.map((item) => ({
+    const suffix = user.id.slice(-12);
+    store.anchors = items.map((item) => ({
       id:
         item.key === 'home'
-          ? '10000000-0000-4000-8000-000000000001'
-          : '10000000-0000-4000-8000-000000000002',
-      user_id: MOCK_USER_ID,
+          ? `10000000-0000-4000-8001-${suffix}`
+          : `10000000-0000-4000-8002-${suffix}`,
+      user_id: user.id,
       anchor_key: item.key,
       name: item.label,
       address: item.address ?? '',
       lat: item.lat,
       lng: item.lng,
     }));
-    const validIds = new Set(storedAnchors.map((a) => a.id));
-    storedMappings = storedMappings.filter((m) => validIds.has(m.anchor_id));
+    const validIds = new Set(store.anchors.map((a) => a.id));
+    store.mappings = store.mappings.filter((m) => validIds.has(m.anchor_id));
     return sendJson(res, 200, null);
   }
 
   if (pathname === '/rest/v1/meal_anchors') {
-    if (!isAuthed) return sendJson(res, 401, { message: 'Unauthorized' });
+    if (!user) return sendJson(res, 401, { message: 'Unauthorized' });
+    const store = getStore(user.id);
     if (req.method === 'GET') {
       const mealFilter = eqFilter(url.searchParams, 'meal');
       const filtered = mealFilter
-        ? storedMappings.filter((m) => m.meal === mealFilter)
-        : storedMappings;
+        ? store.mappings.filter((m) => m.meal === mealFilter)
+        : store.mappings;
       if (wantsObject) {
         return sendJson(res, 200, filtered[0] ?? null);
       }
@@ -202,18 +230,18 @@ const server = http.createServer(async (req, res) => {
     if (req.method === 'POST') {
       const body = await readBody(req);
       const rows = Array.isArray(body) ? body : [body];
-      const byMeal = new Map(storedMappings.map((m) => [m.meal, m]));
+      const byMeal = new Map(store.mappings.map((m) => [m.meal, m]));
       for (const r of rows) {
         if (r?.meal && r?.anchor_id) {
           byMeal.set(r.meal, {
-            user_id: MOCK_USER_ID,
+            user_id: user.id,
             meal: r.meal,
             anchor_id: r.anchor_id,
           });
         }
       }
-      storedMappings = Array.from(byMeal.values());
-      return sendJson(res, 201, storedMappings);
+      store.mappings = Array.from(byMeal.values());
+      return sendJson(res, 201, store.mappings);
     }
   }
 
@@ -239,9 +267,10 @@ const server = http.createServer(async (req, res) => {
   }
 
   if (pathname === '/rest/v1/eat_history') {
-    if (!isAuthed && !isService) return sendJson(res, 401, { message: 'Unauthorized' });
+    if (!user) return sendJson(res, 401, { message: 'Unauthorized' });
+    const store = getStore(user.id);
     if (req.method === 'GET') {
-      return sendJson(res, 200, storedHistory);
+      return sendJson(res, 200, store.history);
     }
     if (req.method === 'POST') {
       const body = await readBody(req);
@@ -251,11 +280,11 @@ const server = http.createServer(async (req, res) => {
       }
       const entry = {
         id: `30000000-0000-4000-8000-${String(seqId++).padStart(12, '0')}`,
-        user_id: MOCK_USER_ID,
+        user_id: user.id,
         dish_id: row.dish_id,
         eaten_at: row.eaten_at || new Date().toISOString(),
       };
-      storedHistory = [entry, ...storedHistory];
+      store.history = [entry, ...store.history];
       return sendJson(res, 201, [entry]);
     }
   }
@@ -263,9 +292,11 @@ const server = http.createServer(async (req, res) => {
   if (pathname === '/rest/v1/suggestions') {
     if (!isAuthed && !isService) return sendJson(res, 401, { message: 'Unauthorized' });
     if (req.method === 'GET') {
+      const userIdFilter = eqFilter(url.searchParams, 'user_id') ?? user?.id ?? DEFAULT_USER_ID;
+      const store = getStore(userIdFilter);
       const mealFilter = eqFilter(url.searchParams, 'meal');
       const dayFilter = eqFilter(url.searchParams, 'local_date');
-      const filtered = storedSuggestions.filter(
+      const filtered = store.suggestions.filter(
         (s) =>
           (!mealFilter || s.meal === mealFilter) &&
           (!dayFilter || s.local_date === dayFilter),
@@ -278,9 +309,11 @@ const server = http.createServer(async (req, res) => {
     if (req.method === 'POST') {
       const body = await readBody(req);
       const row = Array.isArray(body) ? body[0] : body;
+      const targetUserId = row.user_id || user?.id || DEFAULT_USER_ID;
+      const store = getStore(targetUserId);
       const entry = {
         id: `40000000-0000-4000-8000-${String(seqId++).padStart(12, '0')}`,
-        user_id: row.user_id || MOCK_USER_ID,
+        user_id: targetUserId,
         meal: row.meal,
         local_date: row.local_date,
         dish_id: row.dish_id,
@@ -288,9 +321,9 @@ const server = http.createServer(async (req, res) => {
         seed: row.seed,
         created_at: new Date().toISOString(),
       };
-      storedSuggestions = [
+      store.suggestions = [
         entry,
-        ...storedSuggestions.filter(
+        ...store.suggestions.filter(
           (s) => !(s.meal === entry.meal && s.local_date === entry.local_date),
         ),
       ];
@@ -299,15 +332,16 @@ const server = http.createServer(async (req, res) => {
   }
 
   if (pathname === '/rest/v1/feedback') {
-    if (!isAuthed && !isService) return sendJson(res, 401, { message: 'Unauthorized' });
+    if (!user) return sendJson(res, 401, { message: 'Unauthorized' });
+    const store = getStore(user.id);
     if (req.method === 'GET') {
       const positiveFilter = eqFilter(url.searchParams, 'positive');
       const filtered =
         positiveFilter === 'false'
-          ? storedFeedback.filter((f) => f.positive === false)
+          ? store.feedback.filter((f) => f.positive === false)
           : positiveFilter === 'true'
-            ? storedFeedback.filter((f) => f.positive === true)
-            : storedFeedback;
+            ? store.feedback.filter((f) => f.positive === true)
+            : store.feedback;
       return sendJson(res, 200, filtered);
     }
     if (req.method === 'POST') {
@@ -321,12 +355,12 @@ const server = http.createServer(async (req, res) => {
       }
       const entry = {
         id: `50000000-0000-4000-8000-${String(seqId++).padStart(12, '0')}`,
-        user_id: MOCK_USER_ID,
+        user_id: user.id,
         restaurant_id: row.restaurant_id,
         positive: Boolean(row.positive),
         reason: row.reason ?? null,
       };
-      storedFeedback = [entry, ...storedFeedback];
+      store.feedback = [entry, ...store.feedback];
       return sendJson(res, 201, [entry]);
     }
   }

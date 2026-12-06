@@ -194,4 +194,24 @@ describe('suggestion-client', () => {
       code: 'network_error',
     });
   });
+
+  it('strips directions client-side for placeholder restaurants and rejects malformed payloads', () => {
+    const parsed = parseSuggestionPayload({
+      ...SAMPLE_PAYLOAD,
+      suggestion: {
+        ...SAMPLE_PAYLOAD.suggestion,
+        restaurant: {
+          ...SAMPLE_PAYLOAD.suggestion.restaurant,
+          is_placeholder: true,
+        },
+      },
+    });
+    expect(parsed.suggestion?.restaurant.is_placeholder).toBe(true);
+    expect(parsed.suggestion?.directions).toBeNull();
+    expect(parsed.suggestion?.maps).toBeNull();
+
+    expect(() => parseSuggestionPayload({ suggestion: { dish: null } })).toThrow(
+      SuggestionApiError,
+    );
+  });
 });

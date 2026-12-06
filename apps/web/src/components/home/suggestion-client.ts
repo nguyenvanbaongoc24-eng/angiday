@@ -203,7 +203,10 @@ export function parseSuggestionPayload(raw: unknown): ApiSuggestionPayload {
     );
   }
 
-  const directions = parseDirections(s.directions) ?? parseDirections(s.maps);
+  const isPlaceholder = Boolean(restaurant.is_placeholder);
+  const directions = isPlaceholder
+    ? null
+    : parseDirections(s.directions) ?? parseDirections(s.maps);
   const id =
     typeof s.id === 'string' && s.id.trim().length > 0
       ? s.id.trim()
@@ -227,7 +230,7 @@ export function parseSuggestionPayload(raw: unknown): ApiSuggestionPayload {
           Number.isFinite(restaurant.distanceM)
             ? restaurant.distanceM
             : null,
-        is_placeholder: Boolean(restaurant.is_placeholder),
+        is_placeholder: isPlaceholder,
       },
       reasons: Array.isArray(s.reasons)
         ? s.reasons.filter((item): item is string => typeof item === 'string')

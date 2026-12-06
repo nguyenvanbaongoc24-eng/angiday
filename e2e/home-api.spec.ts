@@ -65,6 +65,12 @@ const REPLACEMENT_SUGGESTION = {
   weather: { category: 'mat', temperatureC: 28, fallback: false },
 };
 
+const HOME_API_SESSION = {
+  accessToken: 'e2e-home-api-token',
+  userId: '00000000-0000-4000-8000-000000000002',
+  email: 'home-api@angiday.vn',
+};
+
 test.describe('F2 Home screen connected to real suggestion APIs', () => {
   test.use({ serviceWorkers: 'block' });
 
@@ -91,7 +97,7 @@ test.describe('F2 Home screen connected to real suggestion APIs', () => {
     page,
     context,
   }) => {
-    await setMockSupabaseSession(context);
+    await setMockSupabaseSession(context, HOME_API_SESSION);
     await page.setViewportSize({ width: 390, height: 844 });
     await page.route('**/api/suggestion?*', async (route) => {
       await route.fulfill({
@@ -113,20 +119,24 @@ test.describe('F2 Home screen connected to real suggestion APIs', () => {
     page,
     context,
   }) => {
-    await setMockSupabaseSession(context);
+    await setMockSupabaseSession(context, HOME_API_SESSION);
     await page.setViewportSize({ width: 390, height: 844 });
 
     let getCount = 0;
     const requestedMeals: string[] = [];
     let historyPayload: unknown = null;
     let feedbackPayload: unknown = null;
+    let releaseFirstFetch!: () => void;
+    const firstFetchGate = new Promise<void>((resolve) => {
+      releaseFirstFetch = resolve;
+    });
 
     await page.route('**/api/suggestion?*', async (route) => {
       getCount += 1;
       const meal = new URL(route.request().url()).searchParams.get('meal') ?? '';
       requestedMeals.push(meal);
       if (getCount === 1) {
-        await new Promise((r) => setTimeout(r, 150));
+        await firstFetchGate;
         await route.fulfill({
           status: 200,
           contentType: 'application/json',
@@ -169,8 +179,9 @@ test.describe('F2 Home screen connected to real suggestion APIs', () => {
       });
     });
 
-    await page.goto('/');
+    await page.goto('/', { waitUntil: 'domcontentloaded' });
     await expect(page.getByTestId('suggestion-loading')).toBeVisible();
+    releaseFirstFetch();
 
     const card = page.getByTestId('current-suggestion');
     await expect(card).toBeVisible();
@@ -207,11 +218,11 @@ test.describe('F2 Home screen connected to real suggestion APIs', () => {
 
     // Negative feedback blocked -> POST /api/feedback + auto reload GET /api/suggestion
     await page.getByRole('button', { name: 'Không hài lòng' }).click();
+    await expect(card.locator('h3')).toHaveText('Bún bò Huế');
     expect(feedbackPayload).toEqual({
       restaurantId: '20000000-0000-4000-8000-000000000002',
       positive: false,
     });
-    await expect(card.locator('h3')).toHaveText('Bún bò Huế');
 
     // Switch meal to Tối -> calls GET /api/suggestion?meal=toi
     await page.getByRole('button', { name: 'Tối', exact: true }).click();
@@ -222,7 +233,7 @@ test.describe('F2 Home screen connected to real suggestion APIs', () => {
     page,
     context,
   }) => {
-    await setMockSupabaseSession(context);
+    await setMockSupabaseSession(context, HOME_API_SESSION);
     await page.setViewportSize({ width: 390, height: 844 });
 
     let step = 0;
@@ -286,7 +297,7 @@ test.describe('F2 Home screen connected to real suggestion APIs', () => {
     page,
     context,
   }) => {
-    await setMockSupabaseSession(context);
+    await setMockSupabaseSession(context, HOME_API_SESSION);
 
     await page.request.put('/api/settings', {
       data: {
