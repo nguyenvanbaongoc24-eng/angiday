@@ -18,7 +18,7 @@ export function ThemePicker({ value, onChange, className }: ThemePickerProps) {
     <div
       role="group"
       aria-label="Chọn theme khung thông báo"
-      className={cn('grid grid-cols-2 gap-3 sm:grid-cols-3', className)}
+      className={cn('grid grid-cols-2 gap-3', className)}
     >
       {LOCKSCREEN_THEME_LIST.map((theme) => {
         const selected = theme.id === value;

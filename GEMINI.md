@@ -11,8 +11,8 @@ Codex owns the engine, database, API, push and scheduler. Do not edit those. Con
 `prototype/angiday-demo.html` is a single-file demo. Open it in the browser, try every control, and treat it as the visual and behavioural reference. Rebuild it as typed React components. Do not copy its inline script or CSS wholesale.
 
 ## Use the browser to verify, not just to build
-- Run the dev server and check every screen at 360, 390, 768 and 1280 px, dark and light.
-- Attach screenshots to PRs.
+- Angiday is **mobile-only**: run the server and check every screen at **360, 390, and 430 px**, dark and light (on wide screens, pages render a centered mobile column `max-width: 430px` with no laptop/desktop layout).
+- Attach mobile screenshots to PRs when UI changes are significant.
 - Write Playwright flows for: onboarding, home suggestion, shuffle, eat-this (history changes the next suggestion), settings change, theme change.
 - Run axe-core on each page; fix serious and critical issues.
 

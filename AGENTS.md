@@ -37,12 +37,12 @@ Next.js App Router, TypeScript strict, TailwindCSS, shadcn/ui, lucide-react, Sup
 - Times in `Asia/Ho_Chi_Minh`; store timestamps in UTC.
 
 ## Design direction
-Enterprise SaaS feel with a modern security-tech look: dark navy, cyan and violet accents, light glassmorphism, restrained motion, clear hierarchy. Mobile-first at 360–430 px, then tablet and desktop. Dark and light themes. WCAG AA contrast, visible focus, `prefers-reduced-motion` respected. Do not use emoji as UI icons; use lucide-react.
+Enterprise SaaS feel with a modern security-tech look: dark navy, cyan and violet accents, light glassmorphism, restrained motion, clear hierarchy. **Mobile-only** targeting 360, 390, and 430 px viewports; on wider screens render a centered mobile column (`max-width: 430px`) with no separate tablet/desktop layout. Dark and light themes. WCAG AA contrast, visible focus, `prefers-reduced-motion` respected. Primary touch targets >= 44px. Do not use emoji as UI icons; use lucide-react.
 
 ## Definition of done (every task)
 - All acceptance criteria in `docs/TASKS.md` are met and the PR says how each was verified.
 - `pnpm lint && pnpm typecheck && pnpm test && pnpm build` pass; CI is green.
-- UI changes include screenshots at 360 px and 1280 px, dark and light.
+- UI changes are verified at 360, 390, and 430 px, dark and light (zero horizontal overflow, zero serious/critical axe-core violations).
 - No new `any`, no `// @ts-ignore` without a comment explaining why.
 - Docs updated when behaviour or contracts change.
 

@@ -14,7 +14,7 @@ test.describe('A1.2 Lockscreen preview + theme editor (/design#lockscreen-sectio
     page,
   }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
-    await page.setViewportSize({ width: 1280, height: 860 });
+    await page.setViewportSize({ width: 390, height: 844 });
     await page.goto('/design', { waitUntil: 'networkidle' });
 
     const section = page.locator('#lockscreen-section');

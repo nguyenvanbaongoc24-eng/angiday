@@ -738,8 +738,11 @@ export function HomeScreen({
     Boolean(liveSuggestion && eatenDishId === liveSuggestion.dish.id);
 
   return (
-    <div className="min-h-screen px-4 py-5 pb-12 sm:px-6 lg:px-8">
-      <div className="mx-auto flex w-full max-w-[1120px] flex-col gap-6">
+    <div className="min-h-screen px-4 py-5 pb-12">
+      <div
+        data-testid="mobile-app-shell"
+        className="mx-auto flex w-full max-w-[430px] flex-col gap-5"
+      >
         {/* Top bar */}
         <header className="flex flex-wrap items-center justify-between gap-4">
           <div className="flex items-center gap-3">
@@ -862,10 +865,9 @@ export function HomeScreen({
           </div>
         ) : null}
 
-        {/* Main workspace: sticky phone preview + interactive suggestion panel */}
-        <main className="grid grid-cols-1 items-start gap-7 lg:grid-cols-[360px_minmax(0,1fr)]">
+        {/* Main workspace: single centered mobile column */}
+        <main className="flex flex-col gap-6">
           <section
-            className="lg:sticky lg:top-6"
             aria-label="Xem trước thông báo gợi ý món ăn"
           >
             <LockscreenPreview
@@ -1344,7 +1346,7 @@ export function HomeScreen({
                         trang Cài đặt.
                       </p>
                     </div>
-                    <dl className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                    <dl className="grid grid-cols-1 gap-3">
                       <div className="rounded-xl border border-line bg-bg-2 p-3">
                         <dt className="text-[11px] font-semibold tracking-wide text-muted uppercase">
                           Tránh lặp món

@@ -1,6 +1,7 @@
 # Angiday – Danh sách kiểm thử thủ công trên điện thoại thật (QA Checklist)
 
 > Dành cho chủ sản phẩm kiểm thử bản staging/production (HTTPS) trên thiết bị thật Android và iOS 16.4+.
+> **Phạm vi màn hình (Mobile-only):** Angiday chỉ thiết kế cho điện thoại (kiểm thử ở các độ rộng **360, 390, 430 px**; mọi nút/chip/liên kết chạm chính cao `≥ 44px`). Khi mở trên màn hình rộng (laptop/máy tính bảng), ứng dụng chỉ hiển thị cột điện thoại căn giữa (`max-width ~430px`), không thiết kế bố cục máy tính.
 > **Lưu ý:** Web Push chỉ hoạt động trên HTTPS (hoặc `localhost` khi dev) và trên iOS chỉ hoạt động sau khi đã thêm vào Màn hình chính (chế độ Standalone).
 
 ---
@@ -32,7 +33,7 @@
 
 | Bước | Thao tác | Kết quả mong đợi |
 |---|---|---|
-| 3.1 | Trên Android Chrome hoặc iOS PWA đã cài (`Standalone`), mở `/install`. | Thẻ thông báo giải thích rõ 3 lợi ích (nhắc trước 30 phút, 1 món + 1 quán, có chế độ yên lặng) và ghi trung thực rằng thông báo hệ thống dùng giao diện mặc định của iOS/Android. |
+| 3.1 | Trên Android Chrome hoặc iOS PWA đã cài (`Standalone`), mở `/install`. | Thẻ thông báo giải thích rõ 3 lợi ích (hiển thị đúng giờ ăn & số phút nhắc trước từ cài đặt thật của người dùng, 1 món + 1 quán, có chế độ yên lặng) và ghi trung thực rằng thông báo hệ thống dùng giao diện mặc định của iOS/Android. Nếu máy chủ chưa cấu hình `NEXT_PUBLIC_VAPID_PUBLIC_KEY`, hiện rõ thông báo *"chưa cấu hình, liên hệ quản trị"*. |
 | 3.2 | Nhấn **"Để sau"**. | Không bật hộp thoại hệ thống; hiện dòng xác nhận tạm bỏ qua kèm nút **"Xem lại"**. |
 | 3.3 | Nhấn **"Xem lại"** → **"Bật thông báo gợi ý"** → chọn **Cho phép (Allow)** trên hộp thoại hệ thống. | Thẻ chuyển sang trạng thái **"Đã bật"** (màu xanh); toast xác nhận thành công; không có lỗi console. |
 | 3.4 | (Kiểm tra trường hợp chặn) Thử trên 1 trình duyệt/hồ sơ khác chọn **Chặn (Block)**. | Thẻ chuyển sang trạng thái **"Đang chặn"** và hiển thị hướng dẫn mở Cài đặt trang web để bật lại. |
@@ -80,3 +81,14 @@
 | 7.2 | Thêm email thử nghiệm vào `public.beta_invites` (`insert into public.beta_invites (email) values ('...');`) rồi đăng ký lại trên `/login`. | Đăng ký thành công và vào được ứng dụng; trong `public.beta_invites`, dòng tương ứng có `used_at` khác `null`. |
 | 7.3 | Tạm đặt `max_users` bằng đúng số tài khoản hiện có trong `auth.users` (hoặc đạt trần 50), thêm một email mới vào `public.beta_invites`, rồi thử đăng ký bằng email đó. | Đăng ký bị từ chối dù đã có lời mời; `/login` hiển thị thông báo tiếng Việt *"Bản thử nghiệm beta hiện đã đủ số lượng người dùng..."* (sau kiểm thử nhớ đặt lại `max_users = 50`). |
 | 7.4 | Mở `/login` khi chưa đăng nhập và kiểm tra thứ tự ưu tiên nút + lỗi gửi email (nếu chưa bật Custom SMTP). | Nút **"Tiếp tục với Google (Khuyên dùng)"** nổi bật ở vị trí chính (màu primary) phía trên biểu mẫu Magic Link (nút phụ). Nếu gửi Magic Link thất bại do giới hạn email/SMTP, khung lỗi tiếng Việt nêu rõ khả năng chạm giới hạn gửi email và gợi ý bấm **"Tiếp tục với Google"**. |
+
+---
+
+## 8. Luồng Trang chủ thật, Onboarding & Tiện ích điện thoại (F1–F7)
+
+| Bước | Thao tác | Kết quả mong đợi |
+|---|---|---|
+| 8.1 | Chưa đăng nhập, mở `/` trên điện thoại (360–430 px). | Hiển thị biểu ngữ **"Bản xem thử, đăng nhập để dùng thật"**, nhãn **"Dữ liệu quán minh họa"**, nút **Đăng nhập** trên thanh tiêu đề, không tràn ngang, các nút/chip/liên kết chân trang chạm dễ (`≥ 44px`). |
+| 8.2 | Đăng nhập tài khoản mới chưa hoàn tất onboarding và mở `/`. | Tự động chuyển sang `/onboarding` (nhãn 4 bước ngắn gọn `1. Kiêng`, `2. Giờ ăn`, `3. Vị trí`, `4. Xong` không bị cắt chữ); tra địa chỉ Nominatim tự ưu tiên khu vực TP.HCM. |
+| 8.3 | Hoàn tất onboarding và quay về `/`. | Trang chủ tải gợi ý thật từ `/api/suggestion` (kèm thời tiết thật và lý do); bấm **"Đổi món khác"** gọi `/api/suggestion/shuffle`, **"Tôi chọn món này"** gọi `/api/history`, 👍/👎 gọi `/api/feedback`; thanh tiêu đề hiện biểu tượng **Tài khoản** (`/settings`) và nút **Đăng xuất** (không còn nút **Đăng nhập**). |
+| 8.4 | Mở `/settings` (kiểm tra lúc đang tải và sau khi tải xong). | Hiện khung chờ (skeleton) ngắn khi chưa tải xong, không nháy giá trị mặc định; có công tắc **Chế độ yên lặng** (`quietMode`) và bộ chọn **Giao diện thông báo xem trước** (`ThemePicker`/`ThemeTuner`), lưu qua `PUT /api/settings` và giữ nguyên sau khi tải lại trang. |

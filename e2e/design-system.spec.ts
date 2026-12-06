@@ -4,8 +4,7 @@ import { expect, test } from '@playwright/test';
 const VIEWPORTS = [
   { name: 'mobile-360', width: 360, height: 800 },
   { name: 'mobile-390', width: 390, height: 844 },
-  { name: 'tablet-768', width: 768, height: 1024 },
-  { name: 'desktop-1280', width: 1280, height: 860 },
+  { name: 'mobile-430', width: 430, height: 932 },
 ] as const;
 
 const THEMES = ['dark', 'light'] as const;

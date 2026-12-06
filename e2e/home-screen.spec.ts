@@ -6,7 +6,7 @@ test.describe('A1.3 Home screen (/)', () => {
     page,
   }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
-    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.setViewportSize({ width: 390, height: 844 });
     await page.goto('/', { waitUntil: 'networkidle' });
 
     // Current suggestion + 6 Vietnamese reasons + placeholder unverified location guard
@@ -70,12 +70,12 @@ test.describe('A1.3 Home screen (/)', () => {
     await expect(suggestionCard).toBeVisible();
   });
 
-  test('passes axe-core and zero horizontal overflow at 360px and 1280px in dark & light', async ({
+  test('passes axe-core and zero horizontal overflow at 360/390/430px in dark & light, and centers <=430px column on wide screens', async ({
     page,
   }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
 
-    for (const width of [360, 1280]) {
+    for (const width of [360, 390, 430]) {
       await page.setViewportSize({ width, height: 860 });
       await page.goto('/', { waitUntil: 'networkidle' });
 
@@ -96,5 +96,14 @@ test.describe('A1.3 Home screen (/)', () => {
         expect(blocking, `axe violations at ${width}px ${theme}`).toEqual([]);
       }
     }
+
+    // On wide screens, render a centered mobile-only column (max-width: 430px)
+    await page.setViewportSize({ width: 1024, height: 860 });
+    const shell = page.getByTestId('mobile-app-shell');
+    await expect(shell).toBeVisible();
+    const box = await shell.boundingBox();
+    expect(box).toBeTruthy();
+    expect(box!.width).toBeLessThanOrEqual(431);
+    expect(box!.x).toBeGreaterThan(200);
   });
 });

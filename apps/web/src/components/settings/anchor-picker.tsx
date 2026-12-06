@@ -91,7 +91,7 @@ export function AnchorPicker({
         <p className="text-xs text-muted">{subtitle}</p>
       </div>
 
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-3">
         <label htmlFor={labelId} className="flex flex-col gap-1.5">
           <span className="text-[11px] font-semibold tracking-[0.12em] text-muted uppercase">
             Tên hiển thị

@@ -197,7 +197,7 @@ export function InstallGuide({
         )}
 
         {effectiveState === 'ios-safari' && (
-          <ol className="grid gap-3 sm:grid-cols-3" aria-label="Hướng dẫn thêm vào Màn hình chính trên iOS">
+          <ol className="grid grid-cols-1 gap-3" aria-label="Hướng dẫn thêm vào Màn hình chính trên iOS">
             {IOS_STEPS.map(({ step, title, detail, icon: Icon, Art }) => (
               <li
                 key={step}
