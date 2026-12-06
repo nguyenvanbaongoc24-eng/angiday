@@ -19,11 +19,17 @@ export default function SettingsPage() {
           footerSlot={
             <div className="space-y-4 pt-2">
               <DeleteAccountCard />
-              <footer className="flex flex-wrap items-center gap-4 px-1 text-xs text-muted">
-                <Link href="/privacy" className="underline hover:text-fg">
+              <footer className="flex flex-wrap items-center gap-2 px-1 text-xs text-muted">
+                <Link
+                  href="/privacy"
+                  className="inline-flex min-h-[44px] items-center rounded-lg px-2 underline hover:text-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+                >
                   Chính sách quyền riêng tư
                 </Link>
-                <Link href="/terms" className="underline hover:text-fg">
+                <Link
+                  href="/terms"
+                  className="inline-flex min-h-[44px] items-center rounded-lg px-2 underline hover:text-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+                >
                   Điều khoản sử dụng
                 </Link>
               </footer>

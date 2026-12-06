@@ -2,9 +2,9 @@ import { expect, test } from '@playwright/test';
 import { setMockSupabaseSession } from './auth-helper';
 
 const F6_SESSION = {
-  accessToken: 'e2e-settings-f4-token',
-  userId: '00000000-0000-4000-8000-000000000003',
-  email: 'settings-f4@angiday.vn',
+  accessToken: 'e2e-mobile-f6-token',
+  userId: '00000000-0000-4000-8000-000000000004',
+  email: 'mobile-f6@angiday.vn',
 };
 
 test.describe('F6 Mobile polish', () => {
@@ -14,7 +14,7 @@ test.describe('F6 Mobile polish', () => {
     page,
   }) => {
     await page.setViewportSize({ width: 360, height: 800 });
-    await page.goto('/', { waitUntil: 'domcontentloaded' });
+    await page.goto('/', { waitUntil: 'networkidle' });
 
     const shuffleBtn = page.getByRole('button', { name: 'Đổi món khác' }).first();
     await expect(shuffleBtn).toBeVisible();
@@ -42,7 +42,7 @@ test.describe('F6 Mobile polish', () => {
   }) => {
     await setMockSupabaseSession(context, F6_SESSION);
     await page.setViewportSize({ width: 360, height: 800 });
-    await page.goto('/onboarding', { waitUntil: 'domcontentloaded' });
+    await page.goto('/onboarding', { waitUntil: 'networkidle' });
 
     const stepper = page.getByRole('list', { name: 'Tiến độ thiết lập' });
     await expect(stepper).toContainText('1. Kiêng');
@@ -89,7 +89,11 @@ test.describe('F6 Mobile polish', () => {
       });
     });
 
+    const settingsReqPromise = page.waitForRequest(
+      (req) => req.url().includes('/api/settings') && req.method() === 'GET',
+    );
     await page.goto('/settings', { waitUntil: 'domcontentloaded' });
+    await settingsReqPromise;
     await expect(page.getByTestId('settings-loading-skeleton')).toBeVisible();
     releaseSettings();
 
