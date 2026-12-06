@@ -34,3 +34,19 @@ export {
   formatDistance,
   realSuggestionEngine,
 } from './real-engine';
+export {
+  SuggestionApiError,
+  fetchSuggestion,
+  formatWeatherLabel,
+  getSuggestionDetailHref,
+  parseSuggestionPayload,
+  recordEatenDish,
+  shuffleSuggestion,
+  submitRestaurantFeedback,
+  type ApiFeedbackResponse,
+  type ApiSuggestion,
+  type ApiSuggestionDirections,
+  type ApiSuggestionPayload,
+  type ApiSuggestionRestaurant,
+  type ApiWeather,
+} from './suggestion-client';

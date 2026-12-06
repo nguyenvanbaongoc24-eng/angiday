@@ -1,0 +1,357 @@
+import { expect, test } from '@playwright/test';
+import { setMockSupabaseSession } from './auth-helper';
+
+const VERIFIED_SUGGESTION = {
+  suggestion: {
+    id: '550e8400-e29b-41d4-a716-446655440000',
+    dish: { id: 'phobo', name: 'Phở bò tái nạm' },
+    restaurant: {
+      id: '20000000-0000-4000-8000-000000000001',
+      name: 'Phở Hòa Pasteur',
+      rating: 4.6,
+      reviewCount: 520,
+      distanceM: 420,
+      is_placeholder: false,
+    },
+    reasons: [
+      'Trời mưa 24°C, ưu tiên món nóng ấm bụng',
+      'Quán đạt 4.6★ với 520 đánh giá',
+    ],
+    directions: {
+      google: 'https://www.google.com/maps/dir/?api=1&destination=10.78,106.69',
+      apple: 'https://maps.apple.com/?daddr=10.78,106.69',
+    },
+    maps: {
+      google: 'https://www.google.com/maps/dir/?api=1&destination=10.78,106.69',
+      apple: 'https://maps.apple.com/?daddr=10.78,106.69',
+    },
+  },
+  weather: { category: 'mua', temperatureC: 24, fallback: false },
+};
+
+const PLACEHOLDER_SHUFFLE_SUGGESTION = {
+  suggestion: {
+    dish: { id: 'comtam', name: 'Cơm tấm sườn bì chả' },
+    restaurant: {
+      id: '20000000-0000-4000-8000-000000000002',
+      name: 'Quán minh họa: Cơm tấm Ba Ghiền',
+      rating: 4.4,
+      reviewCount: 310,
+      distanceM: null,
+      is_placeholder: true,
+    },
+    reasons: ['Chưa ăn món này trong 7 ngày qua', 'Chưa rõ khoảng cách từ điểm neo'],
+    directions: null,
+    maps: null,
+  },
+  weather: { category: 'mat', temperatureC: 28, fallback: false },
+};
+
+const REPLACEMENT_SUGGESTION = {
+  suggestion: {
+    dish: { id: 'bunbo', name: 'Bún bò Huế' },
+    restaurant: {
+      id: '20000000-0000-4000-8000-000000000003',
+      name: 'Quán minh họa: Bún bò Đông Ba',
+      rating: 4.5,
+      reviewCount: 280,
+      distanceM: null,
+      is_placeholder: true,
+    },
+    reasons: ['Đã đổi quán sau khi bạn ẩn quán trước đó'],
+    directions: null,
+    maps: null,
+  },
+  weather: { category: 'mat', temperatureC: 28, fallback: false },
+};
+
+test.describe('F2 Home screen connected to real suggestion APIs', () => {
+  test.use({ serviceWorkers: 'block' });
+
+  test('unauthenticated visitor sees preview banner and real GET /api/suggestion returns 401', async ({
+    page,
+    request,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto('/', { waitUntil: 'networkidle' });
+
+    const banner = page.getByTestId('demo-mode-banner');
+    await expect(banner).toBeVisible();
+    await expect(banner).toContainText('Bản xem thử, đăng nhập để dùng thật');
+    await expect(banner.getByRole('link', { name: /Đăng nhập/ })).toHaveAttribute(
+      'href',
+      '/login',
+    );
+
+    const apiRes = await request.get('/api/suggestion?meal=trua');
+    expect(apiRes.status()).toBe(401);
+  });
+
+  test('authenticated session receiving 401 from /api/suggestion falls back to preview banner', async ({
+    page,
+    context,
+  }) => {
+    await setMockSupabaseSession(context);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.route('**/api/suggestion?*', async (route) => {
+      await route.fulfill({
+        status: 401,
+        contentType: 'application/json',
+        body: JSON.stringify({ error: 'Vui lòng đăng nhập.' }),
+      });
+    });
+
+    await page.goto('/', { waitUntil: 'networkidle' });
+
+    await expect(page.getByTestId('demo-mode-banner')).toContainText(
+      'Bản xem thử, đăng nhập để dùng thật',
+    );
+    await expect(page.getByTestId('current-suggestion')).toBeVisible();
+  });
+
+  test('mocked live API flow: loading, verified directions & /s/{id}, shuffle -> placeholder, history, feedback block reload, meal switch', async ({
+    page,
+    context,
+  }) => {
+    await setMockSupabaseSession(context);
+    await page.setViewportSize({ width: 390, height: 844 });
+
+    let getCount = 0;
+    const requestedMeals: string[] = [];
+    let historyPayload: unknown = null;
+    let feedbackPayload: unknown = null;
+
+    await page.route('**/api/suggestion?*', async (route) => {
+      getCount += 1;
+      const meal = new URL(route.request().url()).searchParams.get('meal') ?? '';
+      requestedMeals.push(meal);
+      if (getCount === 1) {
+        await new Promise((r) => setTimeout(r, 150));
+        await route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify(VERIFIED_SUGGESTION),
+        });
+        return;
+      }
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify(REPLACEMENT_SUGGESTION),
+      });
+    });
+
+    await page.route('**/api/suggestion/shuffle', async (route) => {
+      const body = route.request().postDataJSON();
+      expect(body).toEqual({ meal: 'trua' });
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify(PLACEHOLDER_SHUFFLE_SUGGESTION),
+      });
+    });
+
+    await page.route('**/api/history', async (route) => {
+      historyPayload = route.request().postDataJSON();
+      await route.fulfill({
+        status: 201,
+        contentType: 'application/json',
+        body: JSON.stringify({ ok: true }),
+      });
+    });
+
+    await page.route('**/api/feedback', async (route) => {
+      feedbackPayload = route.request().postDataJSON();
+      await route.fulfill({
+        status: 201,
+        contentType: 'application/json',
+        body: JSON.stringify({ ok: true, blocked: true, negativeCount: 2 }),
+      });
+    });
+
+    await page.goto('/');
+    await expect(page.getByTestId('suggestion-loading')).toBeVisible();
+
+    const card = page.getByTestId('current-suggestion');
+    await expect(card).toBeVisible();
+    await expect(card.locator('h3')).toHaveText('Phở bò tái nạm');
+    await expect(card).toContainText('Phở Hòa Pasteur');
+    await expect(card).toContainText('420 m');
+    await expect(page.getByTestId('live-weather-badge')).toContainText('Mưa · 24°C');
+    await expect(page.getByTestId('placeholder-badge')).toHaveCount(0);
+    await expect(card.getByRole('link', { name: /Google Maps/ })).toHaveAttribute(
+      'href',
+      VERIFIED_SUGGESTION.suggestion.directions.google,
+    );
+    await expect(card.getByRole('link', { name: /Apple Maps/ })).toHaveAttribute(
+      'href',
+      VERIFIED_SUGGESTION.suggestion.directions.apple,
+    );
+    await expect(page.getByTestId('suggestion-detail-link')).toHaveAttribute(
+      'href',
+      '/s/550e8400-e29b-41d4-a716-446655440000',
+    );
+
+    // Shuffle -> placeholder restaurant hides maps and shows placeholder badge
+    await page.getByRole('button', { name: 'Đổi món khác' }).first().click();
+    await expect(card.locator('h3')).toHaveText('Cơm tấm sườn bì chả');
+    await expect(page.getByTestId('placeholder-badge')).toBeVisible();
+    await expect(page.getByTestId('location-unverified')).toBeVisible();
+    await expect(card.getByRole('link', { name: /Google Maps/ })).toHaveCount(0);
+    await expect(page.getByTestId('suggestion-detail-link')).toHaveCount(0);
+
+    // Eat -> POST /api/history
+    await page.getByRole('button', { name: 'Tôi chọn món này' }).click();
+    await expect(page.getByTestId('dish-eaten-badge')).toBeVisible();
+    expect(historyPayload).toEqual({ dishId: 'comtam' });
+
+    // Negative feedback blocked -> POST /api/feedback + auto reload GET /api/suggestion
+    await page.getByRole('button', { name: 'Không hài lòng' }).click();
+    expect(feedbackPayload).toEqual({
+      restaurantId: '20000000-0000-4000-8000-000000000002',
+      positive: false,
+    });
+    await expect(card.locator('h3')).toHaveText('Bún bò Huế');
+
+    // Switch meal to Tối -> calls GET /api/suggestion?meal=toi
+    await page.getByRole('button', { name: 'Tối', exact: true }).click();
+    await expect.poll(() => requestedMeals).toContain('toi');
+  });
+
+  test('handles 409 anchor_missing, 503 error with retry, and empty suggestion = null', async ({
+    page,
+    context,
+  }) => {
+    await setMockSupabaseSession(context);
+    await page.setViewportSize({ width: 390, height: 844 });
+
+    let step = 0;
+    await page.route('**/api/suggestion?*', async (route) => {
+      step += 1;
+      if (step === 1) {
+        await route.fulfill({
+          status: 409,
+          contentType: 'application/json',
+          body: JSON.stringify({
+            code: 'anchor_missing',
+            error: 'Hãy chọn điểm neo cho bữa ăn.',
+          }),
+        });
+        return;
+      }
+      if (step === 2) {
+        await route.fulfill({
+          status: 503,
+          contentType: 'application/json',
+          body: JSON.stringify({
+            error: 'Không thể xử lý yêu cầu. Hãy thử lại.',
+          }),
+        });
+        return;
+      }
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          suggestion: null,
+          weather: { category: 'mat', temperatureC: null, fallback: true },
+        }),
+      });
+    });
+
+    await page.goto('/', { waitUntil: 'networkidle' });
+    const anchorMissing = page.getByTestId('suggestion-anchor-missing');
+    await expect(anchorMissing).toBeVisible();
+    await expect(
+      anchorMissing.getByRole('link', { name: 'Thiết lập điểm neo' }),
+    ).toHaveAttribute('href', '/onboarding');
+
+    // Retry -> 503 error state
+    await anchorMissing.getByRole('button', { name: 'Thử lại' }).click();
+    const errorBox = page.getByTestId('suggestion-error');
+    await expect(errorBox).toBeVisible();
+    await expect(errorBox).toContainText('Thử lại');
+
+    // Retry -> empty suggestion = null
+    await errorBox.getByRole('button', { name: 'Thử lại' }).click();
+    const emptyBox = page.getByTestId('suggestion-empty');
+    await expect(emptyBox).toBeVisible();
+    await expect(emptyBox).toContainText('Không còn món phù hợp');
+    await expect(
+      emptyBox.getByRole('link', { name: /Điều chỉnh trong Cài đặt/ }),
+    ).toHaveAttribute('href', '/settings');
+  });
+
+  test('real Next.js API endpoints work end-to-end with authenticated session (no route mocking)', async ({
+    page,
+    context,
+  }) => {
+    await setMockSupabaseSession(context);
+
+    await page.request.put('/api/settings', {
+      data: {
+        settings: {
+          avoid: ['noitang'],
+          mealTimes: { sang: '07:30', trua: '12:00', toi: '19:00' },
+          leadMinutes: 30,
+          repeatWindowDays: 7,
+          minRating: 4.0,
+          locationConsentGranted: true,
+          locationConsentUpdatedAt: new Date().toISOString(),
+          onboardingCompleted: true,
+        },
+      },
+    });
+    await page.request.put('/api/anchors', {
+      data: {
+        anchors: [
+          {
+            key: 'home',
+            label: 'Nhà',
+            address: 'Quận 1, TP.HCM',
+            lat: 10.777,
+            lng: 106.701,
+          },
+          {
+            key: 'work',
+            label: 'Công ty',
+            address: 'Quận 1, TP.HCM',
+            lat: 10.777,
+            lng: 106.701,
+          },
+        ],
+      },
+    });
+    await page.request.put('/api/meal-anchors', {
+      data: { mappings: { sang: 'home', trua: 'work', toi: 'home' } },
+    });
+
+    const getRes = await page.request.get('/api/suggestion?meal=trua');
+    expect(getRes.status()).toBe(200);
+    const getBody = await getRes.json();
+    expect(getBody.suggestion).toBeTruthy();
+    expect(getBody.suggestion.restaurant.is_placeholder).toBe(true);
+    expect(Array.isArray(getBody.suggestion.reasons)).toBe(true);
+
+    const shuffleRes = await page.request.post('/api/suggestion/shuffle', {
+      data: { meal: 'trua' },
+    });
+    expect(shuffleRes.status()).toBe(200);
+    const shuffleBody = await shuffleRes.json();
+    expect(shuffleBody.suggestion).toBeTruthy();
+    expect(shuffleBody.suggestion.dish.id).not.toBe(getBody.suggestion.dish.id);
+
+    const historyRes = await page.request.post('/api/history', {
+      data: { dishId: shuffleBody.suggestion.dish.id },
+    });
+    expect(historyRes.status()).toBe(201);
+
+    const feedbackRes = await page.request.post('/api/feedback', {
+      data: {
+        restaurantId: shuffleBody.suggestion.restaurant.id,
+        positive: true,
+      },
+    });
+    expect(feedbackRes.status()).toBe(201);
+  });
+});
