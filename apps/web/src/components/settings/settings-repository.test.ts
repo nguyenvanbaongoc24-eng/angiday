@@ -244,4 +244,68 @@ describe('settings privacy, Nominatim & A4.2 remote API integration', () => {
       radiusPx: 21,
     });
   });
+
+  it('loads and persists quietMode alongside themePrefs via GET/PUT /api/settings', async () => {
+    const putBodies: Array<Record<string, unknown>> = [];
+    const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      const method = init?.method ?? 'GET';
+      if (method === 'GET' && url === '/api/settings') {
+        return new Response(
+          JSON.stringify({
+            settings: {
+              quietMode: true,
+              themePrefs: {
+                themeId: 'mono',
+                layout: 'compact',
+                blurPx: 8,
+                radiusPx: 16,
+              },
+            },
+          }),
+          { status: 200 },
+        );
+      }
+      if (method === 'GET' && url === '/api/anchors') {
+        return new Response(JSON.stringify({ anchors: [] }), { status: 200 });
+      }
+      if (method === 'GET' && url === '/api/meal-anchors') {
+        return new Response(JSON.stringify({ mappings: {} }), { status: 200 });
+      }
+      if (method === 'PUT' && url === '/api/settings') {
+        putBodies.push(JSON.parse(String(init?.body ?? '{}')));
+      }
+      return new Response(JSON.stringify({ ok: true }), { status: 200 });
+    });
+
+    const repo = createSettingsRepository('remote', fetchMock);
+    const loaded = await repo.loadAsync();
+    expect(loaded.settings.quietMode).toBe(true);
+    expect(loaded.settings.themePrefs?.themeId).toBe('mono');
+
+    await repo.saveAsync({
+      ...loaded,
+      settings: {
+        ...loaded.settings,
+        quietMode: false,
+        themePrefs: { themeId: 'violet', layout: 'big', blurPx: 20, radiusPx: 24 },
+      },
+    });
+
+    expect(putBodies).toHaveLength(1);
+    const savedSettings = putBodies[0]?.settings as Record<string, unknown>;
+    expect(savedSettings.quietMode).toBe(false);
+    expect(savedSettings.themePrefs).toEqual({
+      themeId: 'violet',
+      layout: 'big',
+      blurPx: 20,
+      radiusPx: 24,
+    });
+
+    const omitted = sanitizeBundle({
+      ...DEFAULT_SETTINGS_BUNDLE,
+      settings: { ...DEFAULT_SETTINGS_BUNDLE.settings, quietMode: undefined },
+    });
+    expect('quietMode' in omitted.settings).toBe(false);
+  });
 });

@@ -86,12 +86,15 @@ export function sanitizeBundle(bundle: SettingsBundle): SettingsBundle {
     ).toFixed(1),
   );
 
+  const { quietMode, ...restSettings } = bundle.settings;
+
   return {
     settings: {
-      ...bundle.settings,
+      ...restSettings,
       minRating: clampedRating,
       locationConsentGranted: consent,
       locationConsentUpdatedAt: bundle.settings.locationConsentUpdatedAt ?? null,
+      ...(quietMode === undefined ? {} : { quietMode: Boolean(quietMode) }),
       themePrefs: sanitizeThemePrefs(bundle.settings.themePrefs),
     },
     anchors: sanitizedAnchors,
@@ -133,6 +136,9 @@ function mergeWithDefaults(
         ...defaults.settings.mealTimes,
         ...(partial.settings?.mealTimes ?? {}),
       },
+      quietMode: Boolean(
+        partial.settings?.quietMode ?? defaults.settings.quietMode ?? false,
+      ),
       themePrefs: sanitizeThemePrefs({
         ...DEFAULT_LOCKSCREEN_PREFS,
         ...(partial.settings?.themePrefs ?? {}),

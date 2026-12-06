@@ -46,6 +46,7 @@ export interface UserSettingsRecord {
   locationConsentGranted: boolean;
   locationConsentUpdatedAt: string | null;
   onboardingCompleted: boolean;
+  quietMode?: boolean;
   themePrefs?: LockscreenPreferences;
 }
 
@@ -96,6 +97,7 @@ export const DEFAULT_SETTINGS_BUNDLE: SettingsBundle = {
     locationConsentGranted: false,
     locationConsentUpdatedAt: null,
     onboardingCompleted: false,
+    quietMode: false,
     themePrefs: { ...DEFAULT_LOCKSCREEN_PREFS },
   },
   anchors: [

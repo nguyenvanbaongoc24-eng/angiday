@@ -2,6 +2,8 @@
 
 import {
   ArrowLeft,
+  BellOff,
+  Palette,
   Save,
   ShieldAlert,
   SlidersHorizontal,
@@ -10,8 +12,13 @@ import {
 } from 'lucide-react';
 import Link from 'next/link';
 import * as React from 'react';
+import {
+  DEFAULT_LOCKSCREEN_PREFS,
+  type LockscreenPreferences,
+} from '../../theme/lockscreen';
 import type { AvoidTag } from '../home/engine-contract';
 import { AVOID_KEYS, AVOID_LABELS } from '../home/mock-dishes';
+import { ThemePicker, ThemeTuner } from '../lockscreen';
 import {
   Button,
   Card,
@@ -85,10 +92,38 @@ export function SettingsScreen({
   }, [repository]);
 
   const { settings, anchors, mealAnchors } = bundle;
+  const activeThemePrefs: LockscreenPreferences =
+    settings.themePrefs ?? DEFAULT_LOCKSCREEN_PREFS;
+  const quietModeEnabled = Boolean(settings.quietMode);
   const homeAnchor =
     anchors.find((a) => a.key === 'home') ?? DEFAULT_SETTINGS_BUNDLE.anchors[0]!;
   const workAnchor =
     anchors.find((a) => a.key === 'work') ?? DEFAULT_SETTINGS_BUNDLE.anchors[1]!;
+
+  const updateThemePrefs = (patch: Partial<LockscreenPreferences>) => {
+    setSaveError(null);
+    setBundle((prev) => ({
+      ...prev,
+      settings: {
+        ...prev.settings,
+        themePrefs: {
+          ...(prev.settings.themePrefs ?? DEFAULT_LOCKSCREEN_PREFS),
+          ...patch,
+        },
+      },
+    }));
+  };
+
+  const toggleQuietMode = () => {
+    setSaveError(null);
+    setBundle((prev) => ({
+      ...prev,
+      settings: {
+        ...prev.settings,
+        quietMode: !prev.settings.quietMode,
+      },
+    }));
+  };
 
   const updateAnchor = (next: AnchorRecord) => {
     setSaveError(null);
@@ -426,6 +461,83 @@ export function SettingsScreen({
               <p className="text-[11px] text-muted">
                 Dữ liệu tra cứu địa chỉ từ Nominatim · © OpenStreetMap contributors.
               </p>
+            </CardContent>
+          </Card>
+
+          {/* Quiet mode */}
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2 text-base">
+                <BellOff className="h-4 w-4 text-accent" aria-hidden="true" />
+                Chế độ yên lặng
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              <div className="flex items-center justify-between gap-4">
+                <div className="space-y-1">
+                  <p
+                    id="quiet-mode-label"
+                    className="text-sm font-semibold text-fg"
+                  >
+                    Tạm dừng thông báo đẩy trước bữa ăn
+                  </p>
+                  <p
+                    id="quiet-mode-desc"
+                    className="text-xs leading-relaxed text-muted"
+                  >
+                    Khi bật, Angiday không gửi thông báo gợi ý tự động. Bạn vẫn
+                    có thể mở ứng dụng để xem gợi ý bất cứ lúc nào.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={quietModeEnabled}
+                  aria-labelledby="quiet-mode-label"
+                  aria-describedby="quiet-mode-desc"
+                  data-testid="quiet-mode-toggle"
+                  onClick={toggleQuietMode}
+                  className={`relative inline-flex h-11 w-16 shrink-0 cursor-pointer items-center rounded-full border p-1 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent ${
+                    quietModeEnabled
+                      ? 'border-accent bg-accent/25'
+                      : 'border-line bg-bg-2'
+                  }`}
+                >
+                  <span className="sr-only">
+                    {quietModeEnabled ? 'Đang bật chế độ yên lặng' : 'Đang tắt chế độ yên lặng'}
+                  </span>
+                  <span
+                    aria-hidden="true"
+                    className={`inline-block h-7 w-7 rounded-full transition-transform ${
+                      quietModeEnabled
+                        ? 'translate-x-7 bg-accent'
+                        : 'translate-x-0 bg-muted'
+                    }`}
+                  />
+                </button>
+              </div>
+            </CardContent>
+          </Card>
+
+          {/* Lockscreen theme preferences */}
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2 text-base">
+                <Palette className="h-4 w-4 text-accent" aria-hidden="true" />
+                Giao diện thông báo xem trước
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-5">
+              <ThemePicker
+                value={activeThemePrefs.themeId}
+                onChange={(themeId) => updateThemePrefs({ themeId })}
+              />
+              <div className="border-t border-line pt-5">
+                <ThemeTuner
+                  value={activeThemePrefs}
+                  onChange={updateThemePrefs}
+                />
+              </div>
             </CardContent>
           </Card>
 
