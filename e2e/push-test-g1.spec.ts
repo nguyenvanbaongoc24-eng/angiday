@@ -35,7 +35,6 @@ test.describe('G1: Push status diagnostics & test notification', () => {
     context,
   }) => {
     await page.setViewportSize({ width: 390, height: 844 });
-    await context.grantPermissions(['notifications'], { origin: BASE_URL });
     await context.addCookies([AUTH_COOKIE]);
 
     await page.route('**/api/push/status', async (route) => {
@@ -80,7 +79,14 @@ test.describe('G1: Push status diagnostics & test notification', () => {
     context,
   }) => {
     await page.setViewportSize({ width: 390, height: 844 });
-    await context.grantPermissions(['notifications'], { origin: BASE_URL });
+    await page.addInitScript(() => {
+      if ('Notification' in window) {
+        Object.defineProperty(window.Notification, 'permission', {
+          configurable: true,
+          get: () => 'granted',
+        });
+      }
+    });
     await context.addCookies([AUTH_COOKIE]);
 
     await page.route('**/api/push/status', async (route) => {
