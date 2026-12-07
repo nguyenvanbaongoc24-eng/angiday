@@ -43,7 +43,12 @@ import {
   type SettingsBundle,
   type SettingsRepository,
 } from './settings-contract';
-import { settingsRepository } from './settings-repository';
+import {
+  formatAnchorCoordSummary,
+  hasReadyMealAnchors,
+  resolveDefaultMealAnchors,
+  settingsRepository,
+} from './settings-repository';
 
 const LEAD_OPTIONS: SegmentedOption<'15' | '30' | '45'>[] = [
   { value: '15', label: '15 phút' },
@@ -102,13 +107,28 @@ export function OnboardingWizard({
   const hasAnchorWithCoords =
     settings.locationConsentGranted &&
     anchors.some((a) => a.lat !== null && a.lng !== null);
+  const mealAnchorsReady = hasReadyMealAnchors(bundle);
+  const anchorCoordSummary = formatAnchorCoordSummary(
+    anchors,
+    settings.locationConsentGranted,
+  );
 
   const updateAnchor = (next: AnchorRecord) => {
     setSaveError(null);
-    setBundle((prev) => ({
-      ...prev,
-      anchors: prev.anchors.map((a) => (a.key === next.key ? next : a)),
-    }));
+    setBundle((prev) => {
+      const nextAnchors = prev.anchors.map((a) =>
+        a.key === next.key ? next : a,
+      );
+      return {
+        ...prev,
+        anchors: nextAnchors,
+        mealAnchors: resolveDefaultMealAnchors({
+          settings: prev.settings,
+          anchors: nextAnchors,
+          mealAnchors: prev.mealAnchors,
+        }),
+      };
+    });
   };
 
   const updateMealAnchors = (next: MealAnchorMappings) => {
@@ -153,13 +173,15 @@ export function OnboardingWizard({
     setSaving(true);
     setSaveError(null);
     try {
-      const saved = await repository.saveAsync({
+      const resolvedBundle: SettingsBundle = {
         ...bundle,
         settings: {
           ...bundle.settings,
           onboardingCompleted: true,
         },
-      });
+        mealAnchors: resolveDefaultMealAnchors(bundle),
+      };
+      const saved = await repository.saveAsync(resolvedBundle);
       setBundle(saved);
       toast.show('Đã lưu thiết lập ban đầu. Đang chuyển về trang chủ…', 'success');
       router.push('/');
@@ -171,7 +193,8 @@ export function OnboardingWizard({
             'Cần bật đồng ý lưu tọa độ vị trí và chọn điểm neo hợp lệ trước khi hoàn tất (lỗi 409).';
         } else if (err.status === 409 && err.code === 'anchor_missing') {
           msg =
-            'Thiếu điểm neo có tọa độ cho một hoặc nhiều bữa ăn. Vui lòng kiểm tra lại Bước 3 (lỗi 409).';
+            err.message ||
+            'Cần chọn đủ 3 bữa để nhận gợi ý và thông báo đúng giờ. Vui lòng kiểm tra lại Bước 3.';
         } else {
           msg = err.message || msg;
         }
@@ -482,13 +505,7 @@ export function OnboardingWizard({
                         {settings.mealTimes.trua} · Tối {settings.mealTimes.toi}{' '}
                         (nhắc trước {settings.leadMinutes} phút)
                       </li>
-                      <li>
-                        Điểm neo: {homeAnchor.label} &amp; {workAnchor.label} (
-                        {hasAnchorWithCoords
-                          ? 'đã có tọa độ làm tròn'
-                          : 'chưa có điểm neo có tọa độ'}
-                        )
-                      </li>
+                      <li>Điểm neo: {anchorCoordSummary}</li>
                     </ul>
                   </div>
                   {!hasAnchorWithCoords ? (
@@ -502,6 +519,19 @@ export function OnboardingWizard({
                       </p>
                       <p className="mt-1 text-muted">
                         Không có điểm neo sẽ không nhận được gợi ý quán gần bạn và thông báo theo giờ. Bạn có thể quay lại Bước 3 để chọn địa chỉ hoặc thêm sau trong trang Cài đặt.
+                      </p>
+                    </div>
+                  ) : !mealAnchorsReady ? (
+                    <div
+                      role="status"
+                      data-testid="onboarding-step4-meal-anchors-warning"
+                      className="rounded-xl border border-warn/40 bg-warn/10 p-3.5 text-xs leading-relaxed text-fg"
+                    >
+                      <p className="font-semibold text-fg">
+                        Chưa chọn đủ điểm neo cho 3 bữa ăn
+                      </p>
+                      <p className="mt-1 text-muted">
+                        Cần chọn đủ 3 bữa để nhận gợi ý và thông báo đúng giờ. Hãy quay lại Bước 3 để chọn điểm neo đã có tọa độ cho cả Sáng, Trưa và Tối.
                       </p>
                     </div>
                   ) : null}

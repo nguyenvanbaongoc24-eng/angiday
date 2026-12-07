@@ -136,4 +136,123 @@ test.describe('H1: Missing-anchor warning in onboarding and reminders on Home & 
     await expect(page.getByTestId('suggestion-empty')).toBeVisible();
     await expect(page.getByTestId('home-missing-anchor-reminder')).toHaveCount(0);
   });
+
+  test('I1: shows reminder when anchor has coords but meal_anchors is empty, and auto-assigns default anchor for all 3 meals on save', async ({
+    page,
+    context,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await setMockSupabaseSession(context, H1_SESSION);
+
+    let savedMappings: Record<string, string> | null = null;
+
+    await page.route('**/api/settings', async (route) => {
+      if (route.request().method() === 'GET') {
+        await route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({
+            settings: {
+              avoid: [],
+              mealTimes: { sang: '07:30', trua: '11:30', toi: '19:00' },
+              leadMinutes: 30,
+              repeatWindowDays: 7,
+              minRating: 4.0,
+              locationConsentGranted: true,
+              locationConsentUpdatedAt: '2026-12-06T00:00:00.000Z',
+              onboardingCompleted: true,
+              quietMode: false,
+            },
+          }),
+        });
+      } else {
+        await route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({ ok: true }),
+        });
+      }
+    });
+
+    await page.route('**/api/anchors', async (route) => {
+      if (route.request().method() === 'GET') {
+        await route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({
+            anchors: [
+              {
+                key: 'home',
+                label: 'Nhà',
+                address: 'Quận 1, TP.HCM',
+                lat: 10.776,
+                lng: 106.7,
+              },
+              { key: 'work', label: 'Công ty', address: '', lat: null, lng: null },
+            ],
+          }),
+        });
+      } else {
+        await route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({ ok: true }),
+        });
+      }
+    });
+
+    await page.route('**/api/meal-anchors', async (route) => {
+      if (route.request().method() === 'GET') {
+        await route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({ mappings: savedMappings ?? {} }),
+        });
+      } else {
+        const body = route.request().postDataJSON() as {
+          mappings?: Record<string, string>;
+        };
+        savedMappings = body.mappings ?? null;
+        await route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({ ok: true }),
+        });
+      }
+    });
+
+    await page.route('**/api/suggestion*', async (route) => {
+      await route.fulfill({
+        status: 409,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          code: 'anchor_missing',
+          error: 'Hãy chọn điểm neo cho bữa ăn.',
+        }),
+      });
+    });
+
+    // Home shows reminder card because meal_anchors is empty even though Nhà has coords
+    await page.goto('/', { waitUntil: 'domcontentloaded' });
+    const homeReminder = page.getByTestId('home-missing-anchor-reminder');
+    await expect(homeReminder).toBeVisible();
+    await expect(homeReminder).toContainText(
+      'Cần chọn đủ 3 bữa để nhận gợi ý và thông báo đúng giờ',
+    );
+
+    // Settings shows reminder + new MealAnchorPicker copy, and saving auto-assigns 'home' to all 3 meals
+    await page.goto('/settings', { waitUntil: 'domcontentloaded' });
+    await expect(page.getByTestId('settings-loading-skeleton')).toHaveCount(0);
+    await expect(page.getByTestId('settings-missing-anchor-reminder')).toBeVisible();
+    await expect(page.getByTestId('meal-anchor-picker')).toContainText(
+      'Bạn hay ăn mỗi bữa ở đâu?',
+    );
+    await expect(page.getByTestId('meal-anchor-picker')).toContainText(
+      'Cần chọn đủ 3 bữa để nhận gợi ý và thông báo đúng giờ',
+    );
+
+    await page.getByRole('button', { name: 'Lưu cài đặt' }).click();
+    await expect(page.getByTestId('settings-missing-anchor-reminder')).toHaveCount(0);
+    expect(savedMappings).toEqual({ sang: 'home', trua: 'home', toi: 'home' });
+  });
 });

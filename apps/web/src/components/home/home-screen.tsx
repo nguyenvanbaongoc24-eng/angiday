@@ -41,6 +41,8 @@ import {
 } from '../settings/settings-contract';
 import {
   clearLegacyLocalSettings,
+  getAnchorsWithCoords,
+  hasReadyMealAnchors,
   settingsRepository,
 } from '../settings/settings-repository';
 import {
@@ -209,8 +211,8 @@ export function HomeScreen({
     'shuffle' | 'history' | 'feedback' | null
   >(null);
   const [eatenDishId, setEatenDishId] = React.useState<string | null>(null);
-  const [hasAnchorWithCoords, setHasAnchorWithCoords] = React.useState<
-    boolean | null
+  const [anchorReadiness, setAnchorReadiness] = React.useState<
+    'ready' | 'missing_coords' | 'missing_meals' | null
   >(null);
 
   const loadedSettingsRef = React.useRef<UserSettingsRecord | undefined>(
@@ -233,7 +235,7 @@ export function HomeScreen({
     clearLegacyLocalSettings();
     if (mode !== 'live') {
       setOnboardingGate('ready');
-      setHasAnchorWithCoords(null);
+      setAnchorReadiness(null);
       return;
     }
     let active = true;
@@ -263,11 +265,17 @@ export function HomeScreen({
           home: home || 'Nhà',
           work: work || 'Công ty',
         });
-        setHasAnchorWithCoords(
-          Boolean(
-            saved.settings.locationConsentGranted &&
-              saved.anchors.some((a) => a.lat !== null && a.lng !== null),
-          ),
+        const hasCoords =
+          getAnchorsWithCoords(
+            saved.anchors,
+            saved.settings.locationConsentGranted,
+          ).length > 0;
+        setAnchorReadiness(
+          hasReadyMealAnchors(saved)
+            ? 'ready'
+            : hasCoords
+              ? 'missing_meals'
+              : 'missing_coords',
         );
         setOnboardingGate('ready');
       })
@@ -278,7 +286,7 @@ export function HomeScreen({
           setLivePayload(null);
           setLiveError(null);
           setLiveLoading(false);
-          setHasAnchorWithCoords(null);
+          setAnchorReadiness(null);
           setOnboardingGate('ready');
           return;
         }
@@ -842,7 +850,7 @@ export function HomeScreen({
                 setLivePayload(null);
                 setLiveError(null);
                 setLiveLoading(false);
-                setHasAnchorWithCoords(null);
+                setAnchorReadiness(null);
                 setOnboardingGate('ready');
                 toast.show('Đã đăng xuất tài khoản.', 'info');
               }}
@@ -877,10 +885,11 @@ export function HomeScreen({
           </div>
         ) : null}
 
-        {/* Reminder card when signed in without any anchor coordinates */}
+        {/* Reminder card when signed in without complete anchor coordinates or 3 meal mappings */}
         {mode === 'live' &&
         onboardingGate === 'ready' &&
-        hasAnchorWithCoords === false ? (
+        (anchorReadiness === 'missing_coords' ||
+          anchorReadiness === 'missing_meals') ? (
           <div
             role="status"
             data-testid="home-missing-anchor-reminder"
@@ -892,17 +901,23 @@ export function HomeScreen({
                   className="h-4 w-4 shrink-0 text-warn"
                   aria-hidden="true"
                 />
-                Chưa có điểm neo vị trí
+                {anchorReadiness === 'missing_meals'
+                  ? 'Chưa chọn đủ điểm neo cho 3 bữa ăn'
+                  : 'Chưa có điểm neo vị trí'}
               </p>
               <p className="text-xs leading-relaxed text-muted">
-                Không có điểm neo sẽ không nhận được gợi ý quán gần bạn và thông báo theo giờ.
+                {anchorReadiness === 'missing_meals'
+                  ? 'Cần chọn đủ 3 bữa để nhận gợi ý và thông báo đúng giờ.'
+                  : 'Không có điểm neo sẽ không nhận được gợi ý quán gần bạn và thông báo theo giờ.'}
               </p>
             </div>
             <Link
               href="/settings#anchor-settings"
               className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-warn/50 bg-surface px-3.5 py-2 text-xs font-semibold text-fg transition-colors hover:border-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
             >
-              Thêm điểm neo
+              {anchorReadiness === 'missing_meals'
+                ? 'Chọn điểm neo'
+                : 'Thêm điểm neo'}
             </Link>
           </div>
         ) : null}

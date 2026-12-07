@@ -8,6 +8,7 @@ import type {
   AnchorRecord,
   MealAnchorMappings,
 } from './settings-contract';
+import { getAnchorsWithCoords } from './settings-repository';
 
 const MEAL_ROWS: { meal: Meal; label: string }[] = [
   { meal: 'sang', label: 'Bữa sáng' },
@@ -30,25 +31,28 @@ export function MealAnchorPicker({
 }: MealAnchorPickerProps) {
   const home = anchors.find((a) => a.key === 'home');
   const work = anchors.find((a) => a.key === 'work');
+  const coordKeys = new Set<AnchorKey>(
+    getAnchorsWithCoords(anchors, consentGranted).map((a) => a.key),
+  );
 
   const options: { key: AnchorKey; label: string; hasCoords: boolean }[] = [
     {
       key: 'home',
       label: home?.label.trim() || 'Nhà',
-      hasCoords: Boolean(
-        consentGranted && home?.lat !== null && home?.lng !== null,
-      ),
+      hasCoords: coordKeys.has('home'),
     },
     {
       key: 'work',
       label: work?.label.trim() || 'Công ty',
-      hasCoords: Boolean(
-        consentGranted && work?.lat !== null && work?.lng !== null,
-      ),
+      hasCoords: coordKeys.has('work'),
     },
   ];
 
   const missingCount = MEAL_ROWS.filter((row) => !mappings[row.meal]).length;
+  const unreadyCount = MEAL_ROWS.filter((row) => {
+    const key = mappings[row.meal];
+    return !key || !coordKeys.has(key);
+  }).length;
 
   return (
     <div
@@ -58,11 +62,12 @@ export function MealAnchorPicker({
       <div className="space-y-1">
         <h3 className="flex items-center gap-1.5 font-display text-sm font-semibold text-fg">
           <MapPin className="h-4 w-4 text-accent" aria-hidden="true" />
-          Chọn điểm neo cho từng bữa ăn
+          Bạn hay ăn mỗi bữa ở đâu?
         </h3>
         <p className="text-xs text-muted">
-          Không áp đặt mặc định — hãy tự chọn điểm neo phù hợp cho Sáng, Trưa và
-          Tối để hệ thống tính khoảng cách và thời tiết chính xác.
+          Cần chọn đủ 3 bữa để nhận gợi ý và thông báo đúng giờ. Khi bạn lưu địa
+          chỉ đầu tiên, ứng dụng tự chọn sẵn điểm neo đó cho cả 3 bữa và bạn luôn
+          có thể đổi lại.
         </p>
       </div>
 
@@ -118,15 +123,16 @@ export function MealAnchorPicker({
         })}
       </div>
 
-      {missingCount > 0 ? (
+      {unreadyCount > 0 ? (
         <p className="flex items-start gap-1.5 text-xs text-warn">
           <AlertCircle
             className="mt-0.5 h-3.5 w-3.5 shrink-0"
             aria-hidden="true"
           />
           <span>
-            Còn {missingCount} bữa chưa chọn điểm neo. Bạn cần chọn đủ cả 3 bữa
-            (và đồng ý lưu tọa độ) để nhận gợi ý cá nhân hóa từ máy chủ.
+            {missingCount > 0
+              ? `Còn ${missingCount} bữa chưa chọn điểm neo. Cần chọn đủ 3 bữa để nhận gợi ý và thông báo đúng giờ.`
+              : `Còn ${unreadyCount} bữa đang trỏ tới điểm neo chưa có tọa độ. Cần chọn đủ 3 bữa để nhận gợi ý và thông báo đúng giờ.`}
           </span>
         </p>
       ) : null}
