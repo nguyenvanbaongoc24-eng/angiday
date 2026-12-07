@@ -11,14 +11,17 @@ export {
 export {
   createPushSubscriptionService,
   defaultPushSubscriptionService,
+  sanitizePushErrorDetail,
   serializePushSubscription,
   urlBase64ToUint8Array,
   type BrowserPushAdapter,
   type PushErrorCode,
+  type PushServerStatusResult,
   type PushSubscriptionLike,
   type PushSubscriptionPayload,
   type PushSubscriptionService,
   type PushSyncResult,
+  type PushTestSendResult,
 } from './push-subscription-service';
 export {
   detectPwaEnvironment,

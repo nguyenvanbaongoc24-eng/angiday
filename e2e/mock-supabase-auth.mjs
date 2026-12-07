@@ -27,6 +27,13 @@ const TOKEN_USERS = new Map([
     },
   ],
   [
+    'e2e-push-g1-token',
+    {
+      id: '00000000-0000-4000-8000-000000000005',
+      email: 'push-g1@angiday.vn',
+    },
+  ],
+  [
     'e2e-onboarding-h1-token',
     {
       id: '00000000-0000-4000-8000-000000000006',
@@ -86,6 +93,7 @@ function getStore(userId) {
       history: [],
       suggestions: [],
       feedback: [],
+      pushSubscriptions: [],
     };
     userStores.set(userId, store);
   }
@@ -384,6 +392,57 @@ const server = http.createServer(async (req, res) => {
       store.feedback = [entry, ...store.feedback];
       return sendJson(res, 201, [entry]);
     }
+  }
+
+  if (pathname === '/rest/v1/push_subscriptions') {
+    if (!user) return sendJson(res, 401, { message: 'Unauthorized' });
+    const store = getStore(user.id);
+    if (req.method === 'HEAD') {
+      const count = store.pushSubscriptions.length;
+      res.writeHead(200, {
+        'Content-Type': 'application/json',
+        'Content-Range': count > 0 ? `0-${count - 1}/${count}` : '*/0',
+      });
+      res.end();
+      return;
+    }
+    if (req.method === 'GET') {
+      const count = store.pushSubscriptions.length;
+      res.writeHead(200, {
+        'Content-Type': 'application/json',
+        'Content-Range': count > 0 ? `0-${count - 1}/${count}` : '*/0',
+      });
+      res.end(JSON.stringify(store.pushSubscriptions));
+      return;
+    }
+    if (req.method === 'DELETE') {
+      const ep = eqFilter(url.searchParams, 'endpoint');
+      if (ep) {
+        store.pushSubscriptions = store.pushSubscriptions.filter(
+          (s) => s.endpoint !== ep,
+        );
+      }
+      return sendJson(res, 200, []);
+    }
+  }
+
+  if (pathname === '/rest/v1/rpc/upsert_push_subscription' && req.method === 'POST') {
+    if (!user) return sendJson(res, 401, { message: 'Unauthorized' });
+    const store = getStore(user.id);
+    const body = await readBody(req);
+    if (body?.p_endpoint && body?.p_p256dh && body?.p_auth) {
+      store.pushSubscriptions = [
+        ...store.pushSubscriptions.filter((s) => s.endpoint !== body.p_endpoint),
+        {
+          id: `60000000-0000-4000-8000-${String(seqId++).padStart(12, '0')}`,
+          user_id: user.id,
+          endpoint: body.p_endpoint,
+          p256dh: body.p_p256dh,
+          auth: body.p_auth,
+        },
+      ];
+    }
+    return sendJson(res, 200, null);
   }
 
   return sendJson(res, 200, { ok: true });
