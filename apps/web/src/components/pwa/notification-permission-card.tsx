@@ -490,7 +490,15 @@ export function NotificationPermissionCard({
   return (
     <Card className={className} data-notification-state={effectivePermission}>
       <CardHeader>
-        <div className="flex items-start justify-between gap-3">
+        <div className="flex flex-col gap-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span
+              data-testid="push-status-badge"
+              className={`inline-flex w-fit max-w-full rounded-full border px-2.5 py-1 text-xs font-medium ${statusBadge.className}`}
+            >
+              {statusBadge.label}
+            </span>
+          </div>
           <div className="space-y-1">
             <CardTitle className="flex items-center gap-2 text-base sm:text-lg">
               {allFourReady ? (
@@ -506,12 +514,6 @@ export function NotificationPermissionCard({
               Angiday chỉ xin quyền thông báo sau khi bạn hiểu rõ giá trị nhận được.
             </p>
           </div>
-          <span
-            data-testid="push-status-badge"
-            className={`shrink-0 rounded-full border px-2.5 py-1 text-xs font-medium ${statusBadge.className}`}
-          >
-            {statusBadge.label}
-          </span>
         </div>
       </CardHeader>
 

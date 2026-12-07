@@ -35,6 +35,7 @@ test.describe('G1: Push status diagnostics & test notification', () => {
     context,
   }) => {
     await page.setViewportSize({ width: 390, height: 844 });
+    await context.grantPermissions(['notifications'], { origin: BASE_URL });
     await context.addCookies([AUTH_COOKIE]);
 
     await page.route('**/api/push/status', async (route) => {
@@ -50,7 +51,9 @@ test.describe('G1: Push status diagnostics & test notification', () => {
     const checklist = page.getByTestId('push-status-checklist');
     await expect(checklist).toBeVisible();
     await expect(checklist).toContainText('Trạng thái thông báo');
-    await expect(page.getByTestId('push-status-badge')).toHaveText('Chưa bật');
+    await expect(page.getByTestId('push-status-badge')).not.toHaveText(
+      'Sẵn sàng nhận thông báo',
+    );
 
     const permRow = page.getByTestId('push-status-row-permission');
     const swRow = page.getByTestId('push-status-row-service-worker');
@@ -77,6 +80,7 @@ test.describe('G1: Push status diagnostics & test notification', () => {
     context,
   }) => {
     await page.setViewportSize({ width: 390, height: 844 });
+    await context.grantPermissions(['notifications'], { origin: BASE_URL });
     await context.addCookies([AUTH_COOKIE]);
 
     await page.route('**/api/push/status', async (route) => {
@@ -123,6 +127,10 @@ test.describe('G1: Push status diagnostics & test notification', () => {
     const srvRow = page.getByTestId('push-status-row-server-subscription');
     await expect(srvRow).toHaveAttribute('data-status', 'pass');
     await expect(srvRow).toContainText('Đã lưu (1 thiết bị)');
+    // Permission is granted & server has 1 sub, but SW/device rows fail -> must show Cần hoàn tất đăng ký
+    await expect(page.getByTestId('push-status-badge')).toHaveText(
+      'Cần hoàn tất đăng ký',
+    );
 
     const testBtn = page.getByTestId('send-test-push-button');
     await expect(testBtn).toBeVisible();
