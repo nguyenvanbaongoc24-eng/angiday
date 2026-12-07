@@ -26,6 +26,13 @@ const TOKEN_USERS = new Map([
       email: 'mobile-f6@angiday.vn',
     },
   ],
+  [
+    'e2e-onboarding-h1-token',
+    {
+      id: '00000000-0000-4000-8000-000000000006',
+      email: 'onboarding-h1@angiday.vn',
+    },
+  ],
 ]);
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));

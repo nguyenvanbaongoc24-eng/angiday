@@ -209,6 +209,9 @@ export function HomeScreen({
     'shuffle' | 'history' | 'feedback' | null
   >(null);
   const [eatenDishId, setEatenDishId] = React.useState<string | null>(null);
+  const [hasAnchorWithCoords, setHasAnchorWithCoords] = React.useState<
+    boolean | null
+  >(null);
 
   const loadedSettingsRef = React.useRef<UserSettingsRecord | undefined>(
     undefined,
@@ -230,6 +233,7 @@ export function HomeScreen({
     clearLegacyLocalSettings();
     if (mode !== 'live') {
       setOnboardingGate('ready');
+      setHasAnchorWithCoords(null);
       return;
     }
     let active = true;
@@ -259,6 +263,12 @@ export function HomeScreen({
           home: home || 'Nhà',
           work: work || 'Công ty',
         });
+        setHasAnchorWithCoords(
+          Boolean(
+            saved.settings.locationConsentGranted &&
+              saved.anchors.some((a) => a.lat !== null && a.lng !== null),
+          ),
+        );
         setOnboardingGate('ready');
       })
       .catch((error: unknown) => {
@@ -268,6 +278,7 @@ export function HomeScreen({
           setLivePayload(null);
           setLiveError(null);
           setLiveLoading(false);
+          setHasAnchorWithCoords(null);
           setOnboardingGate('ready');
           return;
         }
@@ -831,6 +842,7 @@ export function HomeScreen({
                 setLivePayload(null);
                 setLiveError(null);
                 setLiveLoading(false);
+                setHasAnchorWithCoords(null);
                 setOnboardingGate('ready');
                 toast.show('Đã đăng xuất tài khoản.', 'info');
               }}
@@ -861,6 +873,36 @@ export function HomeScreen({
             >
               <LogIn className="h-3.5 w-3.5" aria-hidden="true" />
               Đăng nhập ngay
+            </Link>
+          </div>
+        ) : null}
+
+        {/* Reminder card when signed in without any anchor coordinates */}
+        {mode === 'live' &&
+        onboardingGate === 'ready' &&
+        hasAnchorWithCoords === false ? (
+          <div
+            role="status"
+            data-testid="home-missing-anchor-reminder"
+            className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-warn/40 bg-warn/10 px-4 py-3"
+          >
+            <div className="space-y-0.5">
+              <p className="flex items-center gap-1.5 text-sm font-semibold text-fg">
+                <MapPin
+                  className="h-4 w-4 shrink-0 text-warn"
+                  aria-hidden="true"
+                />
+                Chưa có điểm neo vị trí
+              </p>
+              <p className="text-xs leading-relaxed text-muted">
+                Không có điểm neo sẽ không nhận được gợi ý quán gần bạn và thông báo theo giờ.
+              </p>
+            </div>
+            <Link
+              href="/settings#anchor-settings"
+              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-warn/50 bg-surface px-3.5 py-2 text-xs font-semibold text-fg transition-colors hover:border-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+            >
+              Thêm điểm neo
             </Link>
           </div>
         ) : null}
@@ -1034,7 +1076,7 @@ export function HomeScreen({
                       <EmptyState
                         icon={<MapPin className="h-5 w-5" />}
                         title="Chưa có điểm neo vị trí cho bữa này"
-                        description={`${liveError.message} Bạn cần đồng ý dùng vị trí gần đúng và chọn điểm neo (Nhà hoặc Công ty) cho ${mealInfo.label.toLowerCase()} để nhận gợi ý quán gần bạn.`}
+                        description={`${liveError.message} Không có điểm neo sẽ không nhận được gợi ý quán gần bạn và thông báo theo giờ. Hãy bật đồng ý vị trí và chọn điểm neo (Nhà hoặc Công ty) cho ${mealInfo.label.toLowerCase()}.`}
                         action={
                           <div className="flex flex-wrap justify-center gap-2">
                             <Link

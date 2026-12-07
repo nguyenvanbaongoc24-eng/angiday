@@ -104,6 +104,9 @@ export function SettingsScreen({
     anchors.find((a) => a.key === 'home') ?? DEFAULT_SETTINGS_BUNDLE.anchors[0]!;
   const workAnchor =
     anchors.find((a) => a.key === 'work') ?? DEFAULT_SETTINGS_BUNDLE.anchors[1]!;
+  const hasAnchorWithCoords =
+    settings.locationConsentGranted &&
+    anchors.some((a) => a.lat !== null && a.lng !== null);
 
   const updateThemePrefs = (patch: Partial<LockscreenPreferences>) => {
     setSaveError(null);
@@ -283,6 +286,35 @@ export function SettingsScreen({
             </div>
           ) : (
             <>
+              {!hasAnchorWithCoords ? (
+                <Card
+                  role="status"
+                  data-testid="settings-missing-anchor-reminder"
+                  className="border-warn/40 bg-warn/10"
+                >
+                  <CardContent className="space-y-2.5 py-4 sm:py-4 text-xs leading-relaxed text-fg">
+                    <p className="flex items-center gap-1.5 text-sm font-semibold text-fg">
+                      <ShieldAlert
+                        className="h-4 w-4 shrink-0 text-warn"
+                        aria-hidden="true"
+                      />
+                      Chưa có điểm neo có tọa độ
+                    </p>
+                    <p className="text-muted">
+                      Không có điểm neo sẽ không nhận được gợi ý quán gần bạn và thông báo theo giờ. Hãy bật đồng ý vị trí và chọn ít nhất một địa chỉ (Nhà hoặc Công ty) rồi bấm Lưu cài đặt.
+                    </p>
+                    <div>
+                      <a
+                        href="#anchor-settings"
+                        className="inline-flex min-h-[44px] items-center rounded-xl border border-warn/50 bg-surface px-3.5 py-2 text-xs font-semibold text-fg transition-colors hover:border-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+                      >
+                        Thêm điểm neo ngay
+                      </a>
+                    </div>
+                  </CardContent>
+                </Card>
+              ) : null}
+
               {/* Meal times */}
           <Card>
             <CardHeader>
@@ -431,7 +463,7 @@ export function SettingsScreen({
           </Card>
 
           {/* Anchors & Location Consent */}
-          <Card>
+          <Card id="anchor-settings">
             <CardHeader>
               <CardTitle className="text-base">
                 Điểm neo vị trí &amp; quyền riêng tư
