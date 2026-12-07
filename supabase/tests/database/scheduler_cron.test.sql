@@ -7,7 +7,7 @@ select is(
   'trigger_angiday_scheduler remains security definer'
 );
 select ok(
-  (select 'search_path=' = any(coalesce(proconfig, array[]::text[])) from pg_proc where oid = 'public.trigger_angiday_scheduler()'::regprocedure),
+  (select 'search_path=""' = any(coalesce(proconfig, array[]::text[])) from pg_proc where oid = 'public.trigger_angiday_scheduler()'::regprocedure),
   'trigger_angiday_scheduler keeps empty search_path'
 );
 select ok(
