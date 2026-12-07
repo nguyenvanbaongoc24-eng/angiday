@@ -127,7 +127,7 @@ export function AuthScreen({ service = localAuthService }: AuthScreenProps) {
         <header className="flex flex-wrap items-center justify-between gap-3">
           <Link
             href="/"
-            className="inline-flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-sm font-medium text-muted transition-colors hover:text-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+            className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg px-2 py-2 text-sm font-medium text-muted transition-colors hover:text-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
           >
             <ArrowLeft className="h-4 w-4" aria-hidden="true" />
             Trang chủ
@@ -208,7 +208,7 @@ export function AuthScreen({ service = localAuthService }: AuthScreenProps) {
                   <div className="flex flex-wrap gap-2.5">
                     <Link
                       href={nextPath}
-                      className="inline-flex min-h-[42px] flex-1 items-center justify-center gap-2 rounded-xl bg-gradient-to-br from-accent to-accent-end px-4 py-2.5 text-[13px] font-semibold text-accent-ink transition-opacity hover:opacity-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+                      className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-2 rounded-xl bg-gradient-to-br from-accent to-accent-end px-4 py-2.5 text-[13px] font-semibold text-accent-ink transition-opacity hover:opacity-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
                     >
                       Tiếp tục vào ứng dụng
                       <ArrowRight className="h-4 w-4" aria-hidden="true" />
@@ -290,7 +290,7 @@ export function AuthScreen({ service = localAuthService }: AuthScreenProps) {
                           value={email}
                           onChange={(e) => setEmail(e.target.value)}
                           placeholder="ban@email.com"
-                          className="min-h-[42px] w-full rounded-xl border border-line bg-bg-2 px-3 py-2 text-sm text-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+                          className="min-h-[44px] w-full rounded-xl border border-line bg-bg-2 px-3 py-2 text-sm text-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
                         />
                       </div>
 

@@ -44,7 +44,7 @@ export const TimeInput = React.forwardRef<HTMLInputElement, TimeInputProps>(
             aria-describedby={describedBy}
             onChange={(e) => onChange(e.target.value)}
             className={cn(
-              'min-h-[40px] w-full rounded-[10px] border bg-bg-2 py-2 pr-3 pl-9 text-[13px] font-medium tabular-nums text-fg transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:cursor-not-allowed disabled:opacity-45 motion-reduce:transition-none',
+              'min-h-[44px] w-full rounded-[10px] border bg-bg-2 py-2.5 pr-3 pl-9 text-[13px] font-medium tabular-nums text-fg transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:cursor-not-allowed disabled:opacity-45 motion-reduce:transition-none',
               error ? 'border-bad' : 'border-line hover:border-accent',
             )}
             {...props}

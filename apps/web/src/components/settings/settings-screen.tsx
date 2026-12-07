@@ -499,13 +499,15 @@ export function SettingsScreen({
             </CardHeader>
             <CardContent className="space-y-4">
               <div className="rounded-2xl border border-warn/40 bg-warn/10 p-4">
-                <label className="flex cursor-pointer items-start gap-3">
-                  <input
-                    type="checkbox"
-                    checked={settings.locationConsentGranted}
-                    onChange={(e) => handleToggleConsent(e.target.checked)}
-                    className="mt-1 h-4 w-4 shrink-0 accent-accent"
-                  />
+                <label className="flex min-h-[44px] cursor-pointer items-start gap-3">
+                  <span className="-m-2.5 inline-flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center">
+                    <input
+                      type="checkbox"
+                      checked={settings.locationConsentGranted}
+                      onChange={(e) => handleToggleConsent(e.target.checked)}
+                      className="relative h-5 w-5 shrink-0 accent-accent before:absolute before:-inset-3 before:content-['']"
+                    />
+                  </span>
                   <span className="space-y-1 text-xs leading-relaxed text-fg">
                     <span className="flex items-center gap-1.5 font-semibold">
                       <ShieldAlert
