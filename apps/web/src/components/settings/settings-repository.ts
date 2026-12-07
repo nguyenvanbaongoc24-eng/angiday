@@ -228,8 +228,12 @@ export function resolveDefaultMealAnchors(
     bundle.settings.locationConsentGranted,
   );
   if (withCoords.length === 0) return clean;
-  const hasAnyMeal = Boolean(clean.sang || clean.trua || clean.toi);
-  if (hasAnyMeal) return clean;
+  const coordKeys = new Set<AnchorKey>(withCoords.map((a) => a.key));
+  const hasAnyValidMeal = (['sang', 'trua', 'toi'] as const).some((m) => {
+    const k = clean[m];
+    return Boolean(k && coordKeys.has(k));
+  });
+  if (hasAnyValidMeal) return clean;
   const preferred: AnchorKey =
     withCoords.length === 1
       ? withCoords[0]!.key
@@ -378,10 +382,10 @@ export function createSettingsRepository(
       const hasCoords =
         getAnchorsWithCoords(clean.anchors, clean.settings.locationConsentGranted)
           .length > 0;
-      if (hasCoords && !isCompleteMealMappings(clean.mealAnchors)) {
+      if (hasCoords && !hasReadyMealAnchors(clean)) {
         throw new SettingsApiError(
           409,
-          'Cần chọn đủ 3 bữa để nhận gợi ý và thông báo đúng giờ.',
+          'Cần chọn đủ 3 bữa với điểm neo đã có tọa độ để nhận gợi ý và thông báo đúng giờ.',
           'anchor_missing',
         );
       }

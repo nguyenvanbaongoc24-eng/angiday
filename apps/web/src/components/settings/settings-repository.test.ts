@@ -416,6 +416,7 @@ describe('settings privacy, Nominatim & A4.2 remote API integration', () => {
   it('I1: rejects partial meal mappings when coords exist instead of silently succeeding', async () => {
     const fetchMock = vi.fn(async () => new Response(JSON.stringify({ ok: true }), { status: 200 }));
     const repo = createSettingsRepository('remote', fetchMock);
+    // Partial mapping rejected
     await expect(
       repo.saveAsync({
         settings: {
@@ -432,7 +433,55 @@ describe('settings privacy, Nominatim & A4.2 remote API integration', () => {
       status: 409,
       code: 'anchor_missing',
     });
+
+    // Mapping a meal to a coord-less anchor is also rejected instead of silently succeeding
+    await expect(
+      repo.saveAsync({
+        settings: {
+          ...DEFAULT_SETTINGS_BUNDLE.settings,
+          locationConsentGranted: true,
+        },
+        anchors: [
+          { key: 'home', label: 'Nhà', address: 'Q1', lat: 10.776, lng: 106.7 },
+          { key: 'work', label: 'Công ty', address: '', lat: null, lng: null },
+        ],
+        mealAnchors: { sang: 'home', trua: 'work', toi: 'home' },
+      }),
+    ).rejects.toMatchObject({
+      status: 409,
+      code: 'anchor_missing',
+    });
     expect(fetchMock).not.toHaveBeenCalled();
+
+    // Clearing home coords and picking work re-defaults stale home mappings to work
+    expect(
+      resolveDefaultMealAnchors({
+        settings: {
+          ...DEFAULT_SETTINGS_BUNDLE.settings,
+          locationConsentGranted: true,
+        },
+        anchors: [
+          { key: 'home', label: 'Nhà', address: '', lat: null, lng: null },
+          { key: 'work', label: 'Công ty', address: 'Q1', lat: 10.776, lng: 106.7 },
+        ],
+        mealAnchors: { sang: 'home', trua: 'home', toi: 'home' },
+      }),
+    ).toEqual({ sang: 'work', trua: 'work', toi: 'work' });
+
+    // Revoking location consent with prior mealAnchors still saves cleanly without 409
+    await expect(
+      repo.saveAsync({
+        settings: {
+          ...DEFAULT_SETTINGS_BUNDLE.settings,
+          locationConsentGranted: false,
+        },
+        anchors: [
+          { key: 'home', label: 'Nhà', address: '', lat: null, lng: null },
+          { key: 'work', label: 'Công ty', address: '', lat: null, lng: null },
+        ],
+        mealAnchors: { sang: 'home', trua: 'home', toi: 'home' },
+      }),
+    ).resolves.toBeDefined();
   });
 
   it('I1: evaluates hasReadyMealAnchors and formats per-anchor Step 4 summary accurately', () => {

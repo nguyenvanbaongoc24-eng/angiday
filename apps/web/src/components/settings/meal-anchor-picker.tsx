@@ -8,6 +8,7 @@ import type {
   AnchorRecord,
   MealAnchorMappings,
 } from './settings-contract';
+import { getAnchorsWithCoords } from './settings-repository';
 
 const MEAL_ROWS: { meal: Meal; label: string }[] = [
   { meal: 'sang', label: 'Bữa sáng' },
@@ -30,25 +31,28 @@ export function MealAnchorPicker({
 }: MealAnchorPickerProps) {
   const home = anchors.find((a) => a.key === 'home');
   const work = anchors.find((a) => a.key === 'work');
+  const coordKeys = new Set<AnchorKey>(
+    getAnchorsWithCoords(anchors, consentGranted).map((a) => a.key),
+  );
 
   const options: { key: AnchorKey; label: string; hasCoords: boolean }[] = [
     {
       key: 'home',
       label: home?.label.trim() || 'Nhà',
-      hasCoords: Boolean(
-        consentGranted && home?.lat !== null && home?.lng !== null,
-      ),
+      hasCoords: coordKeys.has('home'),
     },
     {
       key: 'work',
       label: work?.label.trim() || 'Công ty',
-      hasCoords: Boolean(
-        consentGranted && work?.lat !== null && work?.lng !== null,
-      ),
+      hasCoords: coordKeys.has('work'),
     },
   ];
 
   const missingCount = MEAL_ROWS.filter((row) => !mappings[row.meal]).length;
+  const unreadyCount = MEAL_ROWS.filter((row) => {
+    const key = mappings[row.meal];
+    return !key || !coordKeys.has(key);
+  }).length;
 
   return (
     <div
@@ -119,15 +123,16 @@ export function MealAnchorPicker({
         })}
       </div>
 
-      {missingCount > 0 ? (
+      {unreadyCount > 0 ? (
         <p className="flex items-start gap-1.5 text-xs text-warn">
           <AlertCircle
             className="mt-0.5 h-3.5 w-3.5 shrink-0"
             aria-hidden="true"
           />
           <span>
-            Còn {missingCount} bữa chưa chọn điểm neo. Cần chọn đủ 3 bữa để nhận
-            gợi ý và thông báo đúng giờ.
+            {missingCount > 0
+              ? `Còn ${missingCount} bữa chưa chọn điểm neo. Cần chọn đủ 3 bữa để nhận gợi ý và thông báo đúng giờ.`
+              : `Còn ${unreadyCount} bữa đang trỏ tới điểm neo chưa có tọa độ. Cần chọn đủ 3 bữa để nhận gợi ý và thông báo đúng giờ.`}
           </span>
         </p>
       ) : null}
