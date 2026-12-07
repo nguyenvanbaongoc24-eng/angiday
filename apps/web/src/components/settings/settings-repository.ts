@@ -205,6 +205,73 @@ function isCompleteMealMappings(
   );
 }
 
+export function getAnchorsWithCoords(
+  anchors: readonly AnchorRecord[],
+  consentGranted: boolean,
+): AnchorRecord[] {
+  if (!consentGranted) return [];
+  return anchors.filter(
+    (a) =>
+      typeof a.lat === 'number' &&
+      Number.isFinite(a.lat) &&
+      typeof a.lng === 'number' &&
+      Number.isFinite(a.lng),
+  );
+}
+
+export function resolveDefaultMealAnchors(
+  bundle: Pick<SettingsBundle, 'settings' | 'anchors' | 'mealAnchors'>,
+): MealAnchorMappings {
+  const clean = sanitizeMealAnchors(bundle.mealAnchors);
+  const withCoords = getAnchorsWithCoords(
+    bundle.anchors,
+    bundle.settings.locationConsentGranted,
+  );
+  if (withCoords.length === 0) return clean;
+  const hasAnyMeal = Boolean(clean.sang || clean.trua || clean.toi);
+  if (hasAnyMeal) return clean;
+  const preferred: AnchorKey =
+    withCoords.length === 1
+      ? withCoords[0]!.key
+      : withCoords.some((a) => a.key === 'home')
+        ? 'home'
+        : withCoords[0]!.key;
+  return { sang: preferred, trua: preferred, toi: preferred };
+}
+
+export function hasReadyMealAnchors(
+  bundle: Pick<SettingsBundle, 'settings' | 'anchors' | 'mealAnchors'>,
+): boolean {
+  const withCoords = getAnchorsWithCoords(
+    bundle.anchors,
+    bundle.settings.locationConsentGranted,
+  );
+  if (withCoords.length === 0) return false;
+  const coordKeys = new Set<AnchorKey>(withCoords.map((a) => a.key));
+  const clean = sanitizeMealAnchors(bundle.mealAnchors);
+  if (!isCompleteMealMappings(clean)) return false;
+  return (
+    coordKeys.has(clean.sang) &&
+    coordKeys.has(clean.trua) &&
+    coordKeys.has(clean.toi)
+  );
+}
+
+export function formatAnchorCoordSummary(
+  anchors: readonly AnchorRecord[],
+  consentGranted: boolean,
+): string {
+  const home =
+    anchors.find((a) => a.key === 'home') ?? DEFAULT_SETTINGS_BUNDLE.anchors[0]!;
+  const work =
+    anchors.find((a) => a.key === 'work') ?? DEFAULT_SETTINGS_BUNDLE.anchors[1]!;
+  const homeHas = consentGranted && home.lat !== null && home.lng !== null;
+  const workHas = consentGranted && work.lat !== null && work.lng !== null;
+  const homeLabel = home.label.trim() || 'Nhà';
+  const workLabel = work.label.trim() || 'Công ty';
+  return `${homeLabel} ${homeHas ? 'đã lưu' : 'chưa chọn'}, ${workLabel} ${workHas ? 'đã lưu' : 'chưa chọn'}`;
+}
+
 /**
  * Factory switching between `'local'` (`localStorage` stub) and `'remote'` (C2.2 API).
  * In `'remote'` mode:
@@ -301,8 +368,23 @@ export function createSettingsRepository(
     },
 
     async saveAsync(bundle: SettingsBundle): Promise<SettingsBundle> {
-      const clean = sanitizeBundle(bundle);
+      const sanitized = sanitizeBundle(bundle);
+      const clean: SettingsBundle = {
+        ...sanitized,
+        mealAnchors: resolveDefaultMealAnchors(sanitized),
+      };
       clearLegacyLocalSettings();
+
+      const hasCoords =
+        getAnchorsWithCoords(clean.anchors, clean.settings.locationConsentGranted)
+          .length > 0;
+      if (hasCoords && !isCompleteMealMappings(clean.mealAnchors)) {
+        throw new SettingsApiError(
+          409,
+          'Cần chọn đủ 3 bữa để nhận gợi ý và thông báo đúng giờ.',
+          'anchor_missing',
+        );
+      }
 
       // 1. Save settings first and await confirmation so location consent is stored
       //    before any anchor coordinates are submitted (C2.2 contract / Issue #31).
@@ -336,8 +418,7 @@ export function createSettingsRepository(
         throw await toSettingsApiError(anchorsRes, 'Không thể lưu điểm neo.');
       }
 
-      // 3. Save explicit meal-to-anchor mappings when all 3 meals are chosen.
-      //    No fixed defaults are assumed.
+      // 3. Save meal-to-anchor mappings whenever all 3 meals are selected (auto-filled when >= 1 anchor has coords).
       if (isCompleteMealMappings(clean.mealAnchors)) {
         const mappingsRes = await fetchImpl('/api/meal-anchors', {
           method: 'PUT',

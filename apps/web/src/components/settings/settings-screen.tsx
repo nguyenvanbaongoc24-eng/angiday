@@ -46,7 +46,11 @@ import {
   type SettingsBundle,
   type SettingsRepository,
 } from './settings-contract';
-import { settingsRepository } from './settings-repository';
+import {
+  hasReadyMealAnchors,
+  resolveDefaultMealAnchors,
+  settingsRepository,
+} from './settings-repository';
 
 const LEAD_OPTIONS: SegmentedOption<'15' | '30' | '45'>[] = [
   { value: '15', label: '15 phút' },
@@ -107,6 +111,7 @@ export function SettingsScreen({
   const hasAnchorWithCoords =
     settings.locationConsentGranted &&
     anchors.some((a) => a.lat !== null && a.lng !== null);
+  const mealAnchorsReady = hasReadyMealAnchors(bundle);
 
   const updateThemePrefs = (patch: Partial<LockscreenPreferences>) => {
     setSaveError(null);
@@ -135,10 +140,20 @@ export function SettingsScreen({
 
   const updateAnchor = (next: AnchorRecord) => {
     setSaveError(null);
-    setBundle((prev) => ({
-      ...prev,
-      anchors: prev.anchors.map((a) => (a.key === next.key ? next : a)),
-    }));
+    setBundle((prev) => {
+      const nextAnchors = prev.anchors.map((a) =>
+        a.key === next.key ? next : a,
+      );
+      return {
+        ...prev,
+        anchors: nextAnchors,
+        mealAnchors: resolveDefaultMealAnchors({
+          settings: prev.settings,
+          anchors: nextAnchors,
+          mealAnchors: prev.mealAnchors,
+        }),
+      };
+    });
   };
 
   const updateMealAnchors = (next: MealAnchorMappings) => {
@@ -189,7 +204,10 @@ export function SettingsScreen({
         return 'Cần bật đồng ý lưu tọa độ vị trí và chọn điểm neo hợp lệ trước khi lưu tọa độ hoặc ánh xạ bữa ăn (lỗi 409).';
       }
       if (err.status === 409 && err.code === 'anchor_missing') {
-        return 'Thiếu điểm neo có tọa độ cho một hoặc nhiều bữa ăn. Vui lòng chọn đủ điểm neo cho Sáng, Trưa và Tối (lỗi 409).';
+        return (
+          err.message ||
+          'Cần chọn đủ 3 bữa để nhận gợi ý và thông báo đúng giờ.'
+        );
       }
       if (err.status === 400) {
         return err.message || 'Dữ liệu cài đặt chưa hợp lệ. Vui lòng kiểm tra lại.';
@@ -203,7 +221,11 @@ export function SettingsScreen({
     setSaving(true);
     setSaveError(null);
     try {
-      const saved = await repository.saveAsync(bundle);
+      const resolvedBundle: SettingsBundle = {
+        ...bundle,
+        mealAnchors: resolveDefaultMealAnchors(bundle),
+      };
+      const saved = await repository.saveAsync(resolvedBundle);
       setBundle(saved);
       toast.show('Đã lưu cài đặt cá nhân.', 'success');
     } catch (err) {
@@ -286,7 +308,7 @@ export function SettingsScreen({
             </div>
           ) : (
             <>
-              {!hasAnchorWithCoords ? (
+              {!mealAnchorsReady ? (
                 <Card
                   role="status"
                   data-testid="settings-missing-anchor-reminder"
@@ -298,17 +320,23 @@ export function SettingsScreen({
                         className="h-4 w-4 shrink-0 text-warn"
                         aria-hidden="true"
                       />
-                      Chưa có điểm neo có tọa độ
+                      {hasAnchorWithCoords
+                        ? 'Chưa chọn đủ điểm neo cho 3 bữa ăn'
+                        : 'Chưa có điểm neo có tọa độ'}
                     </p>
                     <p className="text-muted">
-                      Không có điểm neo sẽ không nhận được gợi ý quán gần bạn và thông báo theo giờ. Hãy bật đồng ý vị trí và chọn ít nhất một địa chỉ (Nhà hoặc Công ty) rồi bấm Lưu cài đặt.
+                      {hasAnchorWithCoords
+                        ? 'Cần chọn đủ 3 bữa để nhận gợi ý và thông báo đúng giờ. Hãy chọn điểm neo đã có tọa độ cho cả Sáng, Trưa và Tối bên dưới rồi bấm Lưu cài đặt.'
+                        : 'Không có điểm neo sẽ không nhận được gợi ý quán gần bạn và thông báo theo giờ. Hãy bật đồng ý vị trí và chọn ít nhất một địa chỉ (Nhà hoặc Công ty) rồi bấm Lưu cài đặt.'}
                     </p>
                     <div>
                       <a
                         href="#anchor-settings"
                         className="inline-flex min-h-[44px] items-center rounded-xl border border-warn/50 bg-surface px-3.5 py-2 text-xs font-semibold text-fg transition-colors hover:border-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
                       >
-                        Thêm điểm neo ngay
+                        {hasAnchorWithCoords
+                          ? 'Chọn điểm neo cho 3 bữa'
+                          : 'Thêm điểm neo ngay'}
                       </a>
                     </div>
                   </CardContent>

@@ -58,11 +58,12 @@ export function MealAnchorPicker({
       <div className="space-y-1">
         <h3 className="flex items-center gap-1.5 font-display text-sm font-semibold text-fg">
           <MapPin className="h-4 w-4 text-accent" aria-hidden="true" />
-          Chọn điểm neo cho từng bữa ăn
+          Bạn hay ăn mỗi bữa ở đâu?
         </h3>
         <p className="text-xs text-muted">
-          Không áp đặt mặc định — hãy tự chọn điểm neo phù hợp cho Sáng, Trưa và
-          Tối để hệ thống tính khoảng cách và thời tiết chính xác.
+          Cần chọn đủ 3 bữa để nhận gợi ý và thông báo đúng giờ. Khi bạn lưu địa
+          chỉ đầu tiên, ứng dụng tự chọn sẵn điểm neo đó cho cả 3 bữa và bạn luôn
+          có thể đổi lại.
         </p>
       </div>
 
@@ -125,8 +126,8 @@ export function MealAnchorPicker({
             aria-hidden="true"
           />
           <span>
-            Còn {missingCount} bữa chưa chọn điểm neo. Bạn cần chọn đủ cả 3 bữa
-            (và đồng ý lưu tọa độ) để nhận gợi ý cá nhân hóa từ máy chủ.
+            Còn {missingCount} bữa chưa chọn điểm neo. Cần chọn đủ 3 bữa để nhận
+            gợi ý và thông báo đúng giờ.
           </span>
         </p>
       ) : null}

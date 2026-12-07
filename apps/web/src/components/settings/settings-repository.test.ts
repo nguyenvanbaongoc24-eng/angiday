@@ -12,7 +12,10 @@ import {
 } from './settings-contract';
 import {
   createSettingsRepository,
+  formatAnchorCoordSummary,
+  hasReadyMealAnchors,
   isRemoteSettingsEnabled,
+  resolveDefaultMealAnchors,
   sanitizeBundle,
 } from './settings-repository';
 
@@ -353,5 +356,125 @@ describe('settings privacy, Nominatim & A4.2 remote API integration', () => {
       settings: { ...DEFAULT_SETTINGS_BUNDLE.settings, quietMode: undefined },
     });
     expect('quietMode' in omitted.settings).toBe(false);
+  });
+
+  it('I1: auto-assigns single anchor with coords (or home when both exist) to all 3 meals when mealAnchors is empty', async () => {
+    const putCalls: Array<{ url: string; body: unknown }> = [];
+    const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      putCalls.push({
+        url: String(input),
+        body: init?.body ? JSON.parse(String(init.body)) : null,
+      });
+      return new Response(JSON.stringify({ ok: true }), { status: 200 });
+    });
+
+    const repo = createSettingsRepository('remote', fetchMock);
+
+    // Only work has coords -> all 3 meals auto-assigned to work
+    const onlyWorkSaved = await repo.saveAsync({
+      settings: {
+        ...DEFAULT_SETTINGS_BUNDLE.settings,
+        locationConsentGranted: true,
+        onboardingCompleted: true,
+      },
+      anchors: [
+        { key: 'home', label: 'Nhà', address: '', lat: null, lng: null },
+        { key: 'work', label: 'Công ty', address: 'Quận 1', lat: 10.776, lng: 106.7 },
+      ],
+      mealAnchors: {},
+    });
+    expect(onlyWorkSaved.mealAnchors).toEqual({
+      sang: 'work',
+      trua: 'work',
+      toi: 'work',
+    });
+    expect(putCalls.map((c) => c.url)).toEqual([
+      '/api/settings',
+      '/api/anchors',
+      '/api/meal-anchors',
+    ]);
+    expect(putCalls[2]?.body).toEqual({
+      mappings: { sang: 'work', trua: 'work', toi: 'work' },
+    });
+
+    // Both home & work have coords -> prefers home
+    expect(
+      resolveDefaultMealAnchors({
+        settings: {
+          ...DEFAULT_SETTINGS_BUNDLE.settings,
+          locationConsentGranted: true,
+        },
+        anchors: [
+          { key: 'home', label: 'Nhà', address: 'Q3', lat: 10.78, lng: 106.68 },
+          { key: 'work', label: 'Công ty', address: 'Q1', lat: 10.77, lng: 106.7 },
+        ],
+        mealAnchors: {},
+      }),
+    ).toEqual({ sang: 'home', trua: 'home', toi: 'home' });
+  });
+
+  it('I1: rejects partial meal mappings when coords exist instead of silently succeeding', async () => {
+    const fetchMock = vi.fn(async () => new Response(JSON.stringify({ ok: true }), { status: 200 }));
+    const repo = createSettingsRepository('remote', fetchMock);
+    await expect(
+      repo.saveAsync({
+        settings: {
+          ...DEFAULT_SETTINGS_BUNDLE.settings,
+          locationConsentGranted: true,
+        },
+        anchors: [
+          { key: 'home', label: 'Nhà', address: 'Q1', lat: 10.776, lng: 106.7 },
+          { key: 'work', label: 'Công ty', address: '', lat: null, lng: null },
+        ],
+        mealAnchors: { sang: 'home' },
+      }),
+    ).rejects.toMatchObject({
+      status: 409,
+      code: 'anchor_missing',
+    });
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('I1: evaluates hasReadyMealAnchors and formats per-anchor Step 4 summary accurately', () => {
+    const anchors = [
+      { key: 'home' as const, label: 'Nhà', address: 'Q1', lat: 10.776, lng: 106.7 },
+      { key: 'work' as const, label: 'Công ty', address: '', lat: null, lng: null },
+    ];
+    expect(formatAnchorCoordSummary(anchors, true)).toBe(
+      'Nhà đã lưu, Công ty chưa chọn',
+    );
+    expect(formatAnchorCoordSummary(anchors, false)).toBe(
+      'Nhà chưa chọn, Công ty chưa chọn',
+    );
+    expect(
+      hasReadyMealAnchors({
+        settings: {
+          ...DEFAULT_SETTINGS_BUNDLE.settings,
+          locationConsentGranted: true,
+        },
+        anchors,
+        mealAnchors: {},
+      }),
+    ).toBe(false);
+    expect(
+      hasReadyMealAnchors({
+        settings: {
+          ...DEFAULT_SETTINGS_BUNDLE.settings,
+          locationConsentGranted: true,
+        },
+        anchors,
+        mealAnchors: { sang: 'home', trua: 'work', toi: 'home' },
+      }),
+    ).toBe(false);
+    expect(
+      hasReadyMealAnchors({
+        settings: {
+          ...DEFAULT_SETTINGS_BUNDLE.settings,
+          locationConsentGranted: true,
+        },
+        anchors,
+        mealAnchors: { sang: 'home', trua: 'home', toi: 'home' },
+      }),
+    ).toBe(true);
   });
 });
