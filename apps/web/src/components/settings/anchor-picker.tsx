@@ -186,7 +186,7 @@ export function AnchorPicker({
               <button
                 type="button"
                 onClick={() => handleSelectPlace(place)}
-                className="flex w-full items-start justify-between gap-2 px-3 py-2.5 text-left text-xs text-fg transition-colors hover:bg-surface-2 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-accent"
+                className="flex min-h-[44px] w-full items-start justify-between gap-2 px-3 py-2.5 text-left text-xs text-fg transition-colors hover:bg-surface-2 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-accent"
               >
                 <span className="line-clamp-2">{place.displayName}</span>
                 <span className="shrink-0 font-mono text-[11px] text-muted">

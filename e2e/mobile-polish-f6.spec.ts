@@ -154,11 +154,14 @@ test.describe('F6 Mobile polish', () => {
       expect((await welcomeFooterLinks.nth(i).boundingBox())!.height).toBeGreaterThanOrEqual(44);
     }
 
-    // /login "Trang chủ" back link >= 44px
+    // /login "Trang chủ" back link & email input >= 44px
     await page.goto('/login', { waitUntil: 'domcontentloaded' });
     const backLink = page.getByRole('link', { name: 'Trang chủ' });
     await expect(backLink).toBeVisible();
     expect((await backLink.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    const emailInput = page.getByLabel('Địa chỉ email');
+    await expect(emailInput).toBeVisible();
+    expect((await emailInput.boundingBox())!.height).toBeGreaterThanOrEqual(44);
 
     // /settings controls >= 44px
     await setMockSupabaseSession(context, F6_SESSION);
@@ -200,16 +203,24 @@ test.describe('F6 Mobile polish', () => {
     });
 
     await page.goto('/settings', { waitUntil: 'domcontentloaded' });
+    await expect(page.getByRole('button', { name: 'Lưu cài đặt' })).toBeVisible();
     await expect(page.getByTestId('settings-loading-skeleton')).toHaveCount(0);
 
     const timeInputs = page.locator('input[type="time"]');
-    expect(await timeInputs.count()).toBe(3);
+    await expect(timeInputs).toHaveCount(3);
     for (let i = 0; i < 3; i += 1) {
       expect((await timeInputs.nth(i).boundingBox())!.height).toBeGreaterThanOrEqual(44);
     }
 
+    const consentCheckbox = page.locator('input[type="checkbox"]').first();
+    await expect(consentCheckbox).toBeVisible();
+    const consentWrapper = consentCheckbox.locator('..');
+    const consentBox = (await consentWrapper.boundingBox())!;
+    expect(consentBox.height).toBeGreaterThanOrEqual(44);
+    expect(consentBox.width).toBeGreaterThanOrEqual(44);
+
     const mealButtons = page.getByTestId('meal-anchor-picker').getByRole('button');
-    expect(await mealButtons.count()).toBe(6);
+    await expect(mealButtons).toHaveCount(6);
     for (let i = 0; i < 6; i += 1) {
       expect((await mealButtons.nth(i).boundingBox())!.height).toBeGreaterThanOrEqual(44);
     }
@@ -219,9 +230,15 @@ test.describe('F6 Mobile polish', () => {
     expect((await clearBtn.boundingBox())!.height).toBeGreaterThanOrEqual(44);
 
     const labelInputs = page.getByLabel('Tên hiển thị');
-    expect(await labelInputs.count()).toBe(2);
+    await expect(labelInputs).toHaveCount(2);
     for (let i = 0; i < 2; i += 1) {
       expect((await labelInputs.nth(i).boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    }
+
+    const addressInputs = page.getByLabel('Địa chỉ (OpenStreetMap)');
+    await expect(addressInputs).toHaveCount(2);
+    for (let i = 0; i < 2; i += 1) {
+      expect((await addressInputs.nth(i).boundingBox())!.height).toBeGreaterThanOrEqual(44);
     }
   });
 });

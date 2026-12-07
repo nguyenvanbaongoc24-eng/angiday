@@ -390,7 +390,7 @@ export function OnboardingWizard({
                           type="checkbox"
                           checked={settings.locationConsentGranted}
                           onChange={(e) => handleToggleConsent(e.target.checked)}
-                          className="relative h-5 w-5 shrink-0 accent-accent before:absolute before:-inset-3 before:content-['']"
+                          className="h-5 w-5 shrink-0 accent-accent"
                         />
                       </span>
                       <span className="space-y-1 text-xs leading-relaxed text-fg">
