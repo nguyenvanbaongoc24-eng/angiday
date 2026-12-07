@@ -288,10 +288,11 @@ export function SettingsScreen({
             <>
               {!hasAnchorWithCoords ? (
                 <Card
+                  role="status"
                   data-testid="settings-missing-anchor-reminder"
                   className="border-warn/40 bg-warn/10"
                 >
-                  <CardContent className="space-y-2.5 py-4 text-xs leading-relaxed text-fg">
+                  <CardContent className="space-y-2.5 py-4 sm:py-4 text-xs leading-relaxed text-fg">
                     <p className="flex items-center gap-1.5 text-sm font-semibold text-fg">
                       <ShieldAlert
                         className="h-4 w-4 shrink-0 text-warn"

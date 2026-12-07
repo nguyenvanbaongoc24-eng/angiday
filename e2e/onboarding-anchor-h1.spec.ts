@@ -133,6 +133,7 @@ test.describe('H1: Missing-anchor warning in onboarding and reminders on Home & 
     await expect(page.getByTestId('settings-missing-anchor-reminder')).toHaveCount(0);
 
     await page.goto('/', { waitUntil: 'domcontentloaded' });
+    await expect(page.getByTestId('suggestion-empty')).toBeVisible();
     await expect(page.getByTestId('home-missing-anchor-reminder')).toHaveCount(0);
   });
 });

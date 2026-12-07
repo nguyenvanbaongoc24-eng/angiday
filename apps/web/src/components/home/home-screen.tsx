@@ -278,6 +278,7 @@ export function HomeScreen({
           setLivePayload(null);
           setLiveError(null);
           setLiveLoading(false);
+          setHasAnchorWithCoords(null);
           setOnboardingGate('ready');
           return;
         }
@@ -841,6 +842,7 @@ export function HomeScreen({
                 setLivePayload(null);
                 setLiveError(null);
                 setLiveLoading(false);
+                setHasAnchorWithCoords(null);
                 setOnboardingGate('ready');
                 toast.show('Đã đăng xuất tài khoản.', 'info');
               }}
