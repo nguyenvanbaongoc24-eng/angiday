@@ -98,7 +98,7 @@ export function MealAnchorPicker({
                           [meal]: opt.key,
                         })
                       }
-                      className={`inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent ${
+                      className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent ${
                         active
                           ? 'border-transparent bg-gradient-to-br from-accent to-accent-end text-accent-ink'
                           : 'border-line bg-surface-2 text-fg hover:border-accent/60'

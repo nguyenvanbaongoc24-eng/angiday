@@ -138,4 +138,107 @@ test.describe('F6 Mobile polish', () => {
     await expect(vapidNotice).toBeVisible();
     await expect(vapidNotice).toContainText('chưa cấu hình, liên hệ quản trị');
   });
+
+  test('I4: form inputs, MealAnchorPicker, clear coords, /login back link, and /welcome footer links are >= 44px', async ({
+    page,
+    context,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+
+    // /welcome footer links >= 44px
+    await page.goto('/welcome', { waitUntil: 'domcontentloaded' });
+    const welcomeFooterLinks = page.locator('footer a');
+    const wfCount = await welcomeFooterLinks.count();
+    expect(wfCount).toBeGreaterThanOrEqual(4);
+    for (let i = 0; i < wfCount; i += 1) {
+      expect((await welcomeFooterLinks.nth(i).boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    }
+
+    // /login "Trang chủ" back link & email input >= 44px
+    await page.goto('/login', { waitUntil: 'domcontentloaded' });
+    const backLink = page.getByRole('link', { name: 'Trang chủ' });
+    await expect(backLink).toBeVisible();
+    expect((await backLink.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    const emailInput = page.getByLabel('Địa chỉ email');
+    await expect(emailInput).toBeVisible();
+    expect((await emailInput.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+
+    // /settings controls >= 44px
+    await setMockSupabaseSession(context, F6_SESSION);
+    await page.route('**/api/settings', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          settings: {
+            avoid: [],
+            mealTimes: { sang: '07:30', trua: '12:00', toi: '19:00' },
+            leadMinutes: 30,
+            repeatWindowDays: 7,
+            minRating: 4.0,
+            locationConsentGranted: true,
+            locationConsentUpdatedAt: '2026-12-06T00:00:00.000Z',
+            onboardingCompleted: true,
+          },
+        }),
+      });
+    });
+    await page.route('**/api/anchors', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          anchors: [
+            { key: 'home', label: 'Nhà', address: 'Quận 1', lat: 10.776, lng: 106.7 },
+          ],
+        }),
+      });
+    });
+    await page.route('**/api/meal-anchors', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ mappings: { sang: 'home', trua: 'home', toi: 'home' } }),
+      });
+    });
+
+    await page.goto('/settings', { waitUntil: 'domcontentloaded' });
+    await expect(page.getByRole('button', { name: 'Lưu cài đặt' })).toBeVisible();
+    await expect(page.getByTestId('settings-loading-skeleton')).toHaveCount(0);
+
+    const timeInputs = page.locator('input[type="time"]');
+    await expect(timeInputs).toHaveCount(3);
+    for (let i = 0; i < 3; i += 1) {
+      expect((await timeInputs.nth(i).boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    }
+
+    const consentCheckbox = page.locator('input[type="checkbox"]').first();
+    await expect(consentCheckbox).toBeVisible();
+    const consentWrapper = consentCheckbox.locator('..');
+    const consentBox = (await consentWrapper.boundingBox())!;
+    expect(consentBox.height).toBeGreaterThanOrEqual(44);
+    expect(consentBox.width).toBeGreaterThanOrEqual(44);
+
+    const mealButtons = page.getByTestId('meal-anchor-picker').getByRole('button');
+    await expect(mealButtons).toHaveCount(6);
+    for (let i = 0; i < 6; i += 1) {
+      expect((await mealButtons.nth(i).boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    }
+
+    const clearBtn = page.getByRole('button', { name: 'Xóa tọa độ' }).first();
+    await expect(clearBtn).toBeVisible();
+    expect((await clearBtn.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+
+    const labelInputs = page.getByLabel('Tên hiển thị');
+    await expect(labelInputs).toHaveCount(2);
+    for (let i = 0; i < 2; i += 1) {
+      expect((await labelInputs.nth(i).boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    }
+
+    const addressInputs = page.getByLabel('Địa chỉ (OpenStreetMap)');
+    await expect(addressInputs).toHaveCount(2);
+    for (let i = 0; i < 2; i += 1) {
+      expect((await addressInputs.nth(i).boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    }
+  });
 });

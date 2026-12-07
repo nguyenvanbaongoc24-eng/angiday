@@ -81,7 +81,7 @@ export default function WelcomePage() {
         <header className="flex flex-wrap items-center justify-between gap-3">
           <Link
             href="/"
-            className="inline-flex items-center gap-2 rounded-xl px-1 py-1 font-display text-lg font-bold tracking-tight text-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+            className="inline-flex min-h-[44px] items-center gap-2 rounded-xl px-1 py-1 font-display text-lg font-bold tracking-tight text-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
           >
             <span
               className="flex h-8 w-8 items-center justify-center rounded-xl bg-accent/15 text-accent"
@@ -98,7 +98,7 @@ export default function WelcomePage() {
           >
             <Link
               href="/install"
-              className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-line bg-surface px-3 py-1.5 text-xs font-semibold text-fg transition-colors hover:border-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-line bg-surface px-3 py-2 text-xs font-semibold text-fg transition-colors hover:border-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
             >
               <Smartphone
                 className="h-3.5 w-3.5 text-accent"
@@ -108,7 +108,7 @@ export default function WelcomePage() {
             </Link>
             <Link
               href="/login"
-              className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-gradient-to-br from-accent to-accent-end px-3.5 py-1.5 text-xs font-semibold text-accent-ink transition-all hover:brightness-110 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl bg-gradient-to-br from-accent to-accent-end px-3.5 py-2 text-xs font-semibold text-accent-ink transition-all hover:brightness-110 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
             >
               <LogIn className="h-3.5 w-3.5" aria-hidden="true" />
               Đăng nhập
@@ -224,7 +224,7 @@ export default function WelcomePage() {
               </div>
               <Link
                 href="/privacy"
-                className="text-xs font-semibold text-accent underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+                className="inline-flex min-h-[44px] items-center text-xs font-semibold text-accent underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
               >
                 Đọc Chính sách quyền riêng tư →
               </Link>
@@ -289,28 +289,28 @@ export default function WelcomePage() {
         {/* Footer */}
         <footer className="flex flex-wrap items-center justify-between gap-3 border-t border-line pt-5 text-xs text-muted">
           <p>Angiday · Gợi ý món ăn TP.HCM</p>
-          <div className="flex flex-wrap items-center gap-4">
+          <div className="flex flex-wrap items-center gap-2">
             <Link
               href="/"
-              className="hover:text-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+              className="inline-flex min-h-[44px] items-center rounded-lg px-2 hover:text-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
             >
               Trang chủ
             </Link>
             <Link
               href="/install"
-              className="hover:text-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+              className="inline-flex min-h-[44px] items-center rounded-lg px-2 hover:text-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
             >
               Cài PWA
             </Link>
             <Link
               href="/privacy"
-              className="hover:text-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+              className="inline-flex min-h-[44px] items-center rounded-lg px-2 hover:text-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
             >
               Quyền riêng tư
             </Link>
             <Link
               href="/terms"
-              className="hover:text-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+              className="inline-flex min-h-[44px] items-center rounded-lg px-2 hover:text-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
             >
               Điều khoản
             </Link>
