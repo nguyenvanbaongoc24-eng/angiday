@@ -50,6 +50,7 @@ test.describe('G1: Push status diagnostics & test notification', () => {
     const checklist = page.getByTestId('push-status-checklist');
     await expect(checklist).toBeVisible();
     await expect(checklist).toContainText('Trạng thái thông báo');
+    await expect(page.getByTestId('push-status-badge')).toHaveText('Chưa bật');
 
     const permRow = page.getByTestId('push-status-row-permission');
     const swRow = page.getByTestId('push-status-row-service-worker');

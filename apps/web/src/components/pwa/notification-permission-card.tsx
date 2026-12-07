@@ -458,13 +458,42 @@ export function NotificationPermissionCard({
     [leadMinutes, mealTimes, hasUserSchedule],
   );
 
+  const allFourReady = overridePermission
+    ? overridePermission === 'granted'
+    : diagnosticRows.every((row) => row.passed);
+
+  const statusBadge = allFourReady
+    ? {
+        label: 'Sẵn sàng nhận thông báo',
+        className: 'border-good/40 bg-good/10 text-good',
+      }
+    : effectivePermission === 'granted'
+      ? {
+          label: 'Cần hoàn tất đăng ký',
+          className: 'border-warn/40 bg-warn/10 text-warn',
+        }
+      : effectivePermission === 'denied'
+        ? {
+            label: 'Đang chặn',
+            className: 'border-warn/40 bg-warn/10 text-warn',
+          }
+        : effectivePermission === 'unsupported'
+          ? {
+              label: 'Chưa hỗ trợ',
+              className: 'border-line bg-surface-2 text-muted',
+            }
+          : {
+              label: 'Chưa bật',
+              className: 'border-line bg-surface-2 text-muted',
+            };
+
   return (
     <Card className={className} data-notification-state={effectivePermission}>
       <CardHeader>
         <div className="flex items-start justify-between gap-3">
           <div className="space-y-1">
             <CardTitle className="flex items-center gap-2 text-base sm:text-lg">
-              {effectivePermission === 'granted' ? (
+              {allFourReady ? (
                 <CheckCircle2 className="h-5 w-5 shrink-0 text-good" aria-hidden="true" />
               ) : effectivePermission === 'denied' ? (
                 <BellOff className="h-5 w-5 shrink-0 text-warn" aria-hidden="true" />
@@ -477,14 +506,11 @@ export function NotificationPermissionCard({
               Angiday chỉ xin quyền thông báo sau khi bạn hiểu rõ giá trị nhận được.
             </p>
           </div>
-          <span className="shrink-0 rounded-full border border-line bg-surface-2 px-2.5 py-1 text-xs font-medium text-muted">
-            {effectivePermission === 'granted'
-              ? 'Đã bật'
-              : effectivePermission === 'denied'
-                ? 'Đang chặn'
-                : effectivePermission === 'unsupported'
-                  ? 'Chưa hỗ trợ'
-                  : 'Chưa bật'}
+          <span
+            data-testid="push-status-badge"
+            className={`shrink-0 rounded-full border px-2.5 py-1 text-xs font-medium ${statusBadge.className}`}
+          >
+            {statusBadge.label}
           </span>
         </div>
       </CardHeader>
