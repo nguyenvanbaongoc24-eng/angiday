@@ -99,6 +99,9 @@ export function OnboardingWizard({
     anchors.find((a) => a.key === 'home') ?? DEFAULT_SETTINGS_BUNDLE.anchors[0]!;
   const workAnchor =
     anchors.find((a) => a.key === 'work') ?? DEFAULT_SETTINGS_BUNDLE.anchors[1]!;
+  const hasAnchorWithCoords =
+    settings.locationConsentGranted &&
+    anchors.some((a) => a.lat !== null && a.lng !== null);
 
   const updateAnchor = (next: AnchorRecord) => {
     setSaveError(null);
@@ -403,6 +406,21 @@ export function OnboardingWizard({
                     onChange={updateMealAnchors}
                   />
 
+                  {!hasAnchorWithCoords ? (
+                    <div
+                      role="status"
+                      data-testid="onboarding-no-anchor-warning"
+                      className="rounded-xl border border-warn/40 bg-warn/10 p-3.5 text-xs leading-relaxed text-fg"
+                    >
+                      <p className="font-semibold text-fg">
+                        Chưa có điểm neo có tọa độ
+                      </p>
+                      <p className="mt-1 text-muted">
+                        Không có điểm neo sẽ không nhận được gợi ý quán gần bạn và thông báo theo giờ. Bạn có thể bật đồng ý vị trí và chọn ít nhất một địa chỉ ở trên, hoặc bổ sung sau trong trang Cài đặt.
+                      </p>
+                    </div>
+                  ) : null}
+
                   <p className="text-[11px] text-muted">
                     Dữ liệu tra cứu địa chỉ từ Nominatim · © OpenStreetMap contributors. Tọa độ chỉ lưu ở mức làm tròn 3 chữ số thập phân.
                   </p>
@@ -466,13 +484,27 @@ export function OnboardingWizard({
                       </li>
                       <li>
                         Điểm neo: {homeAnchor.label} &amp; {workAnchor.label} (
-                        {settings.locationConsentGranted
-                          ? 'đã đồng ý lưu tọa độ làm tròn'
-                          : 'chưa bật tọa độ'}
+                        {hasAnchorWithCoords
+                          ? 'đã có tọa độ làm tròn'
+                          : 'chưa có điểm neo có tọa độ'}
                         )
                       </li>
                     </ul>
                   </div>
+                  {!hasAnchorWithCoords ? (
+                    <div
+                      role="status"
+                      data-testid="onboarding-step4-no-anchor-warning"
+                      className="rounded-xl border border-warn/40 bg-warn/10 p-3.5 text-xs leading-relaxed text-fg"
+                    >
+                      <p className="font-semibold text-fg">
+                        Bạn đang bỏ qua điểm neo vị trí
+                      </p>
+                      <p className="mt-1 text-muted">
+                        Không có điểm neo sẽ không nhận được gợi ý quán gần bạn và thông báo theo giờ. Bạn có thể quay lại Bước 3 để chọn địa chỉ hoặc thêm sau trong trang Cài đặt.
+                      </p>
+                    </div>
+                  ) : null}
                   {saveError ? (
                     <div
                       role="alert"
