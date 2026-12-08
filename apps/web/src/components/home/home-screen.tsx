@@ -1206,9 +1206,7 @@ export function HomeScreen({
                                 />
                                 {displayDistanceM !== null
                                   ? `${formatDistance(displayDistanceM)} từ ${anchorName}`
-                                  : activeIsPlaceholder
-                                    ? 'Quán mẫu, chưa có bản đồ'
-                                    : 'Quán chưa có tọa độ bản đồ'}
+                                  : `${activeIsPlaceholder ? 'Quán mẫu, chưa có bản đồ' : 'Quán chưa có tọa độ bản đồ'} · ${anchorName}`}
                               </span>
                             </p>
                           </div>
