@@ -57,11 +57,13 @@ const SEED_DISHES = SEED_DATA.dishes.map((d) => ({
     : Array.isArray(d.avoid)
       ? d.avoid
       : [],
+  illustration: d.illustration ?? null,
 }));
 
 const SEED_RESTAURANTS = SEED_DATA.dishes.map((d, index) => ({
   id: `20000000-0000-4000-8000-${String(index + 1).padStart(12, '0')}`,
   name: d.restaurant.name,
+  area: d.restaurant.area ?? 'Quận 1',
   rating: Number(d.restaurant.rating),
   review_count: Number(d.restaurant.review_count ?? d.restaurant.reviewCount ?? 150),
   lat: null,
@@ -323,13 +325,21 @@ const server = http.createServer(async (req, res) => {
     if (req.method === 'GET') {
       const userIdFilter = eqFilter(url.searchParams, 'user_id') ?? user?.id ?? DEFAULT_USER_ID;
       const store = getStore(userIdFilter);
+      const idFilter = eqFilter(url.searchParams, 'id');
       const mealFilter = eqFilter(url.searchParams, 'meal');
       const dayFilter = eqFilter(url.searchParams, 'local_date');
-      const filtered = store.suggestions.filter(
-        (s) =>
-          (!mealFilter || s.meal === mealFilter) &&
-          (!dayFilter || s.local_date === dayFilter),
-      );
+      const filtered = store.suggestions
+        .filter(
+          (s) =>
+            (!idFilter || s.id === idFilter) &&
+            (!mealFilter || s.meal === mealFilter) &&
+            (!dayFilter || s.local_date === dayFilter),
+        )
+        .map((s) => ({
+          ...s,
+          dishes: SEED_DISHES.find((d) => d.id === s.dish_id) ?? null,
+          restaurants: SEED_RESTAURANTS.find((r) => r.id === s.restaurant_id) ?? null,
+        }));
       if (wantsObject) {
         return sendJson(res, 200, filtered[0] ?? null);
       }
@@ -341,13 +351,15 @@ const server = http.createServer(async (req, res) => {
       const targetUserId = row.user_id || user?.id || DEFAULT_USER_ID;
       const store = getStore(targetUserId);
       const entry = {
-        id: `40000000-0000-4000-8000-${String(seqId++).padStart(12, '0')}`,
+        id: row.id || `40000000-0000-4000-8000-${String(seqId++).padStart(12, '0')}`,
         user_id: targetUserId,
         meal: row.meal,
         local_date: row.local_date,
         dish_id: row.dish_id,
         restaurant_id: row.restaurant_id,
         seed: row.seed,
+        opened_at: null,
+        directions_clicked_at: null,
         created_at: new Date().toISOString(),
       };
       store.suggestions = [
@@ -358,6 +370,22 @@ const server = http.createServer(async (req, res) => {
       ];
       return sendJson(res, 201, [entry]);
     }
+  }
+
+  if (pathname === '/rest/v1/rpc/record_suggestion_metric' && req.method === 'POST') {
+    if (!user) return sendJson(res, 401, { message: 'Unauthorized' });
+    const store = getStore(user.id);
+    const body = await readBody(req);
+    const target = store.suggestions.find((s) => s.id === body?.p_suggestion_id);
+    if (target) {
+      if (body?.p_event === 'opened' && !target.opened_at) {
+        target.opened_at = new Date().toISOString();
+      }
+      if (body?.p_event === 'directions_clicked' && !target.directions_clicked_at) {
+        target.directions_clicked_at = new Date().toISOString();
+      }
+    }
+    return sendJson(res, 200, null);
   }
 
   if (pathname === '/rest/v1/feedback') {

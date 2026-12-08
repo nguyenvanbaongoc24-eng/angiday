@@ -1,5 +1,5 @@
 /* global self, fetch, URL */
-/* Angiday PWA Service Worker (A2.2 shell + C2.3 push & notificationclick handlers). */
+/* Angiday PWA Service Worker (A2.2 shell + C2.3/K1 push & notificationclick handlers). */
 
 const DEFAULT_TITLE = 'Angiday – Gợi ý bữa ăn';
 const DEFAULT_BODY = 'Mở Angiday để xem món gợi ý hôm nay.';
@@ -12,8 +12,8 @@ function sanitizeSuggestionId(raw) {
   return SUGGESTION_ID_RE.test(trimmed) ? trimmed : null;
 }
 
-function sanitizeIconPath(raw) {
-  if (typeof raw !== 'string') return DEFAULT_ICON;
+function sanitizeSameOriginPath(raw) {
+  if (typeof raw !== 'string') return null;
   const trimmed = raw.trim();
   if (
     !trimmed.startsWith('/') ||
@@ -21,14 +21,24 @@ function sanitizeIconPath(raw) {
     trimmed.includes('\\') ||
     /[\r\n\t]/.test(trimmed)
   ) {
-    return DEFAULT_ICON;
+    return null;
   }
   try {
     const parsed = new URL(trimmed, self.location.origin);
     if (parsed.origin !== self.location.origin) {
-      return DEFAULT_ICON;
+      return null;
     }
-    return parsed.pathname;
+    return `${parsed.pathname}${parsed.search}${parsed.hash}`;
+  } catch {
+    return null;
+  }
+}
+
+function sanitizeIconPath(raw) {
+  const path = sanitizeSameOriginPath(raw);
+  if (!path) return DEFAULT_ICON;
+  try {
+    return new URL(path, self.location.origin).pathname;
   } catch {
     return DEFAULT_ICON;
   }
@@ -43,9 +53,15 @@ function isSameOriginUrl(url) {
   }
 }
 
-function buildTargetUrl(suggestionId) {
+function resolveTargetPath(rawUrl, suggestionId) {
+  const safeUrl = sanitizeSameOriginPath(rawUrl);
+  if (safeUrl) return safeUrl;
   const validId = sanitizeSuggestionId(suggestionId);
-  const path = validId ? `/s/${encodeURIComponent(validId)}` : '/';
+  return validId ? `/s/${encodeURIComponent(validId)}` : '/';
+}
+
+function buildTargetUrl(rawUrl, suggestionId) {
+  const path = resolveTargetPath(rawUrl, suggestionId);
   return new URL(path, self.location.origin).href;
 }
 
@@ -85,19 +101,24 @@ self.addEventListener('push', (event) => {
       ? payload.body.trim()
       : DEFAULT_BODY;
   const icon = sanitizeIconPath(payload.icon);
-  const suggestionId = sanitizeSuggestionId(
-    payload.data && typeof payload.data === 'object'
-      ? payload.data.suggestionId
-      : null,
-  );
+  const payloadData =
+    payload.data && typeof payload.data === 'object' ? payload.data : {};
+  const suggestionId = sanitizeSuggestionId(payloadData.suggestionId);
+  const rawUrl =
+    typeof payloadData.url === 'string'
+      ? payloadData.url
+      : typeof payload.url === 'string'
+        ? payload.url
+        : null;
+  const url = resolveTargetPath(rawUrl, suggestionId);
 
-  // Omit `actions` array for full iOS 16.4+ installed PWA compatibility.
+  // Omit `actions` and `image` for full iOS 16.4+ installed PWA compatibility.
   event.waitUntil(
     self.registration.showNotification(title, {
       body,
       icon,
       badge: DEFAULT_ICON,
-      data: { suggestionId },
+      data: { suggestionId, url },
     }),
   );
 });
@@ -105,11 +126,11 @@ self.addEventListener('push', (event) => {
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
 
-  const suggestionId =
+  const notifData =
     event.notification.data && typeof event.notification.data === 'object'
-      ? event.notification.data.suggestionId
-      : null;
-  const targetUrl = buildTargetUrl(suggestionId);
+      ? event.notification.data
+      : {};
+  const targetUrl = buildTargetUrl(notifData.url, notifData.suggestionId);
 
   event.waitUntil(
     self.clients
@@ -117,6 +138,9 @@ self.addEventListener('notificationclick', (event) => {
       .then((windowClients) => {
         for (const client of windowClients) {
           if (isSameOriginUrl(client.url)) {
+            if (client.url === targetUrl) {
+              return client.focus();
+            }
             if (typeof client.navigate === 'function') {
               return client
                 .navigate(targetUrl)
@@ -125,7 +149,7 @@ self.addEventListener('notificationclick', (event) => {
                 )
                 .catch(() => self.clients.openWindow(targetUrl));
             }
-            return client.focus();
+            return self.clients.openWindow(targetUrl);
           }
         }
         return self.clients.openWindow(targetUrl);
