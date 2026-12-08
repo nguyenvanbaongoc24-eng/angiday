@@ -88,7 +88,7 @@ Lệnh sẽ kiểm tra `data/restaurants.template.csv` và `data/restaurants.csv
    # Hoặc in thẳng ra stdout:
    pnpm data:sql --dishes --stdout
    ```
-2. *(Tùy chọn cho giai đoạn thử nghiệm khi chưa có đủ quán thật)* **Nạp 21 quán minh họa từ seed** (được đánh dấu cứng `is_placeholder = true`, `lat/lng = NULL`, `verified_at = NULL`, giao diện tiếp tục hiện nhãn **"Dữ liệu quán minh họa"** và **"Đang xác minh vị trí quán"**):
+2. *(Tùy chọn cho giai đoạn thử nghiệm khi chưa có đủ quán thật)* **Nạp 21 quán minh họa từ seed** (được đánh dấu cứng `is_placeholder = true`, `lat/lng = NULL`, `verified_at = NULL`, giao diện tiếp tục hiện nhãn **"Quán mẫu xem thử"** và **"Chưa có bản đồ quán (dữ liệu mẫu)"**):
    ```bash
    pnpm data:sql --demo-restaurants --out=data/demo-restaurants.upsert.sql
    ```

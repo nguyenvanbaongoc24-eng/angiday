@@ -239,8 +239,10 @@ test.describe('F2 Home screen connected to real suggestion APIs', () => {
     // Shuffle -> placeholder restaurant hides maps and shows placeholder badge
     await page.getByRole('button', { name: 'Đổi món khác' }).first().click();
     await expect(card.locator('h3')).toHaveText('Cơm tấm sườn bì chả');
-    await expect(page.getByTestId('placeholder-badge')).toBeVisible();
-    await expect(page.getByTestId('location-unverified')).toBeVisible();
+    await expect(page.getByTestId('placeholder-badge')).toHaveText('Quán mẫu xem thử');
+    await expect(page.getByTestId('location-unverified')).toContainText(
+      'Chưa có bản đồ quán (dữ liệu mẫu)',
+    );
     await expect(card.getByRole('link', { name: /Google Maps/ })).toHaveCount(0);
     await expect(page.getByTestId('suggestion-detail-link')).toHaveCount(0);
 
@@ -514,5 +516,50 @@ test.describe('F2 Home screen connected to real suggestion APIs', () => {
     await expect(page.getByTestId('header-login-link')).toBeVisible();
     await expect(page.getByTestId('header-signout-button')).toHaveCount(0);
     await expect(page.getByTestId('demo-mode-banner')).toBeVisible();
+  });
+
+  test('I6: distinguishes missing map copy for real restaurant without coords vs placeholder sample', async ({
+    page,
+    context,
+  }) => {
+    await setMockSupabaseSession(context, HOME_API_SESSION);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.route('**/api/settings', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify(COMPLETED_SETTINGS_PAYLOAD),
+      });
+    });
+    await page.route('**/api/suggestion?*', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          suggestion: {
+            dish: { id: 'phobo', name: 'Phở bò tái nạm' },
+            restaurant: {
+              id: '20000000-0000-4000-8000-000000000009',
+              name: 'Phở Thật Chưa Có Tọa Độ',
+              rating: 4.5,
+              reviewCount: 210,
+              distanceM: null,
+              is_placeholder: false,
+            },
+            reasons: ['Phù hợp khẩu vị của bạn'],
+            directions: null,
+            maps: null,
+          },
+          weather: { category: 'mat', temperatureC: 28, fallback: false },
+        }),
+      });
+    });
+
+    await page.goto('/', { waitUntil: 'networkidle' });
+    await expect(page.getByTestId('current-suggestion')).toBeVisible();
+    await expect(page.getByTestId('placeholder-badge')).toHaveCount(0);
+    await expect(page.getByTestId('location-unverified')).toContainText(
+      'Quán chưa có tọa độ bản đồ',
+    );
   });
 });

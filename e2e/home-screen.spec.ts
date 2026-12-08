@@ -12,8 +12,11 @@ test.describe('A1.3 Home screen (/)', () => {
     // Current suggestion + 6 Vietnamese reasons + placeholder unverified location guard
     const suggestionCard = page.getByTestId('current-suggestion');
     await expect(suggestionCard).toBeVisible();
+    await expect(page.getByTestId('placeholder-badge')).toContainText(
+      'Quán mẫu xem thử',
+    );
     await expect(page.getByTestId('location-unverified')).toContainText(
-      'Đang xác minh vị trí quán',
+      'Chưa có bản đồ quán (dữ liệu mẫu)',
     );
     await expect(
       suggestionCard.getByRole('link', { name: /Google Maps/ }),

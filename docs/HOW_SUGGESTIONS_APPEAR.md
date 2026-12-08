@@ -100,10 +100,12 @@ pg_cron (`angiday-scheduler-every-minute`, mỗi phút)
 
 ---
 
-## 4. Ý nghĩa "Dữ liệu quán minh họa", "Đang xác minh vị trí quán" và nút Chỉ đường
+## 4. Ý nghĩa "Quán mẫu xem thử", thông báo chưa có bản đồ và nút Chỉ đường
 
-- **"Dữ liệu quán minh họa":** xuất hiện khi quán được chọn có `is_placeholder = true` (`apps/web/src/components/home/home-screen.tsx:809-816`). Lúc này tên quán từ API cũng được gắn tiền tố `Quán minh họa: ` (`apps/web/src/lib/server/suggestion.ts:55`). Đây là dữ liệu mẫu từ seed dùng để trải nghiệm luồng app khi chưa nhập danh sách quán thật đã xác minh.
-- **"Đang xác minh vị trí quán":** xuất hiện thay cho nút chỉ đường khi `directions === null` (`apps/web/src/components/home/home-screen.tsx:1178-1216`).
+- **"Quán mẫu xem thử":** xuất hiện khi quán được chọn có `is_placeholder = true` (`apps/web/src/components/home/home-screen.tsx`). Lúc này tên quán từ API cũng được gắn tiền tố `Quán minh họa: ` (`apps/web/src/lib/server/suggestion.ts:55`). Đây là dữ liệu mẫu từ seed dùng để trải nghiệm luồng app khi chưa nhập danh sách quán thật đã xác minh.
+- **Thông báo chưa có bản đồ** (thay cho nút chỉ đường khi `directions === null`):
+  - Với quán mẫu (`is_placeholder = true`): **"Chưa có bản đồ quán (dữ liệu mẫu)"**.
+  - Với quán thật chưa có tọa độ (`is_placeholder = false`): **"Quán chưa có tọa độ bản đồ"**.
 - **Điều kiện hiện nút chỉ đường Google Maps & Apple Maps:** chỉ hiện khi quán thỏa đồng thời **2 điều kiện**:
   1. Là quán thật (`!restaurant.isPlaceholder`) và đã được xác minh (`verified_at IS NOT NULL`), **và**
   2. Có đủ tọa độ (`restaurant.lat !== null && restaurant.lng !== null`) (`apps/web/src/lib/server/suggestion.ts:31,54`, `apps/web/src/app/s/[id]/page.tsx:111-115`).
@@ -141,7 +143,7 @@ Phải thỏa **tất cả** các điều kiện sau (thiếu 1 mắt xích thì
 2. **Đã hoàn tất 4 bước thiết lập chưa?** — Nếu vừa đăng nhập lần đầu, hoàn tất `/onboarding` để lưu `onboardingCompleted = true`.
 3. **Đã bật đồng ý vị trí + chọn tọa độ điểm neo + chọn điểm neo cho ĐỦ 3 bữa chưa?** — Đây là nguyên nhân phổ biến nhất gây lỗi `409`. Vào `/settings#anchor-settings`, kiểm tra tích đồng ý vị trí, có ít nhất 1 điểm neo (Nhà hoặc Công ty) hiện tọa độ, và **bấm chọn điểm neo cho cả Bữa sáng, Bữa trưa, Bữa tối**, rồi bấm **Lưu cài đặt**.
 4. **Bộ lọc cá nhân có quá chặt không?** — Nếu thấy trạng thái rỗng (`suggestion = null`), kiểm tra ngưỡng sao tối thiểu, danh sách món kiêng, và chu kỳ tránh lặp (7 ngày thay vì 30 ngày) trong `/settings`.
-5. **Danh mục đã có dữ liệu chưa?** — Cần có dữ liệu trong `public.dishes`, `public.restaurants`, `public.dish_restaurants` (hiện bản thử nghiệm đang dùng 21 món + 21 quán minh họa nên sẽ hiện nhãn *"Dữ liệu quán minh họa"* và ẩn nút chỉ đường cho tới khi nạp quán thật có tọa độ).
+5. **Danh mục đã có dữ liệu chưa?** — Cần có dữ liệu trong `public.dishes`, `public.restaurants`, `public.dish_restaurants` (hiện bản thử nghiệm đang dùng 21 món + 21 quán minh họa nên sẽ hiện nhãn *"Quán mẫu xem thử"* và *"Chưa có bản đồ quán (dữ liệu mẫu)"* cho tới khi nạp quán thật có tọa độ).
 6. **Không nhận được thông báo đẩy theo giờ (nhưng Trang chủ vẫn có gợi ý)?**
    - Mở `/install` và kiểm tra khối **Trạng thái thông báo** (cả 4 dòng phải **Đạt**).
    - Bấm **"Gửi thông báo thử cho thiết bị này"** để xác nhận đường truyền push tới điện thoại hoạt động (lưu ý Vercel cần có `VAPID_PRIVATE_KEY` và `VAPID_SUBJECT`).

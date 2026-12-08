@@ -510,6 +510,7 @@ export function HomeScreen({
             liveSuggestion.reasons[0] ?? 'Phù hợp với cài đặt của bạn',
           googleMapsUrl: dir?.google ?? null,
           appleMapsUrl: dir?.apple ?? null,
+          isPlaceholder: liveSuggestion.restaurant.is_placeholder,
         };
       }
 
@@ -529,6 +530,7 @@ export function HomeScreen({
         shortReason: engine.shortReasonFor(demoSelected, ctx),
         googleMapsUrl: demoDirections?.googleMapsUrl ?? null,
         appleMapsUrl: demoDirections?.appleMapsUrl ?? null,
+        isPlaceholder: restaurant.is_placeholder,
       };
     },
     [
@@ -1146,7 +1148,7 @@ export function HomeScreen({
                                   data-testid="placeholder-badge"
                                   className="inline-flex items-center rounded-full border border-warn/45 bg-warn/10 px-2.5 py-0.5 text-[11px] font-medium text-warn"
                                 >
-                                  Dữ liệu quán minh họa
+                                  Quán mẫu xem thử
                                 </span>
                               ) : null}
                               {isCurrentDishEaten ? (
@@ -1224,7 +1226,9 @@ export function HomeScreen({
                                 className="h-3.5 w-3.5 shrink-0"
                                 aria-hidden="true"
                               />
-                              Đang xác minh vị trí quán
+                              {activeIsPlaceholder
+                                ? 'Chưa có bản đồ quán (dữ liệu mẫu)'
+                                : 'Quán chưa có tọa độ bản đồ'}
                             </span>
                           )}
                         </div>

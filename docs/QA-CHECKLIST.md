@@ -88,7 +88,7 @@
 
 | Bước | Thao tác | Kết quả mong đợi |
 |---|---|---|
-| 8.1 | Chưa đăng nhập, mở `/` trên điện thoại (360–430 px). | Hiển thị biểu ngữ **"Bản xem thử, đăng nhập để dùng thật"**, nhãn **"Dữ liệu quán minh họa"**, nút **Đăng nhập** trên thanh tiêu đề, không tràn ngang, các nút/chip/liên kết chân trang chạm dễ (`≥ 44px`). |
+| 8.1 | Chưa đăng nhập, mở `/` trên điện thoại (360–430 px). | Hiển thị biểu ngữ **"Bản xem thử, đăng nhập để dùng thật"**, nhãn **"Quán mẫu xem thử"**, nút **Đăng nhập** trên thanh tiêu đề, không tràn ngang, các nút/chip/liên kết chân trang chạm dễ (`≥ 44px`). |
 | 8.2 | Đăng nhập tài khoản mới chưa hoàn tất onboarding và mở `/`. | Tự động chuyển sang `/onboarding` (nhãn 4 bước ngắn gọn `1. Kiêng`, `2. Giờ ăn`, `3. Vị trí`, `4. Xong` không bị cắt chữ); tra địa chỉ Nominatim tự ưu tiên khu vực TP.HCM. |
 | 8.3 | Hoàn tất onboarding và quay về `/`. | Trang chủ tải gợi ý thật từ `/api/suggestion` (kèm thời tiết thật và lý do); bấm **"Đổi món khác"** gọi `/api/suggestion/shuffle`, **"Tôi chọn món này"** gọi `/api/history`, 👍/👎 gọi `/api/feedback`; thanh tiêu đề hiện biểu tượng **Tài khoản** (`/settings`) và nút **Đăng xuất** (không còn nút **Đăng nhập**). |
 | 8.4 | Mở `/settings` (kiểm tra lúc đang tải và sau khi tải xong). | Hiện khung chờ (skeleton) ngắn khi chưa tải xong, không nháy giá trị mặc định; có công tắc **Chế độ yên lặng** (`quietMode`) và bộ chọn **Giao diện thông báo xem trước** (`ThemePicker`/`ThemeTuner`), lưu qua `PUT /api/settings` và giữ nguyên sau khi tải lại trang. |
