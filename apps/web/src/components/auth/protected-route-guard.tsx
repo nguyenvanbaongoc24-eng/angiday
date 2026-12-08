@@ -119,7 +119,7 @@ export function AuthHeaderControl({
       <Link
         href="/login"
         data-testid="header-login-link"
-        className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-line bg-surface-2 px-3 py-2 text-xs font-semibold text-fg transition-colors hover:border-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+        className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-line bg-surface-2 px-2.5 py-2 text-xs font-semibold text-fg transition-colors hover:border-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
       >
         <LogIn className="h-3.5 w-3.5 text-accent" aria-hidden="true" />
         Đăng nhập
@@ -128,12 +128,12 @@ export function AuthHeaderControl({
   }
 
   return (
-    <div className="inline-flex items-center gap-1.5">
+    <div className="contents">
       <Link
         href="/settings"
         prefetch={false}
         data-testid="header-account-link"
-        className="inline-flex min-h-[44px] max-w-[180px] items-center gap-1.5 rounded-xl border border-good/40 bg-good/10 px-3 py-2 text-xs font-semibold text-fg transition-colors hover:border-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+        className="inline-flex min-h-[44px] max-w-[100px] items-center gap-1 rounded-xl border border-good/40 bg-good/10 px-2 py-2 text-xs font-semibold text-fg transition-colors hover:border-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
         title={session?.user.email ?? 'Tài khoản'}
       >
         <UserCheck className="h-3.5 w-3.5 shrink-0 text-good" aria-hidden="true" />
@@ -145,12 +145,12 @@ export function AuthHeaderControl({
         size="sm"
         data-testid="header-signout-button"
         disabled={signingOut}
-        className="min-h-[44px]"
+        className="min-h-[44px] gap-1 px-2 text-xs whitespace-nowrap"
         onClick={() => {
           void handleSignOut();
         }}
       >
-        <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
+        <LogOut className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
         {signingOut ? 'Đang thoát…' : 'Đăng xuất'}
       </Button>
     </div>

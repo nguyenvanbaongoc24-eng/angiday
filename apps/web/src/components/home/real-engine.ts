@@ -25,6 +25,13 @@ export const WEATHER_META: Record<Weather, { tempC: number; label: string }> = {
   mat: { tempC: 28, label: 'Dịu mát 28°C' },
 };
 
+export function getVietnamMeal(now: Date = new Date()): Meal {
+  const vnHour = (now.getUTCHours() + 7) % 24;
+  if (vnHour < 10) return 'sang';
+  if (vnHour < 15) return 'trua';
+  return 'toi';
+}
+
 export function formatDistance(meters: number | null): string {
   if (meters === null) {
     return 'Chưa có khoảng cách';

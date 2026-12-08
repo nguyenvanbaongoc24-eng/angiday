@@ -113,7 +113,7 @@ export function AnchorPicker({
           >
             Địa chỉ (OpenStreetMap)
           </label>
-          <div className="flex gap-2">
+          <div className="flex flex-col gap-2">
             <input
               id={addressId}
               type="text"
@@ -134,7 +134,7 @@ export function AnchorPicker({
                   ? 'Ví dụ: 123 Nguyễn Huệ, Quận 1, TP.HCM'
                   : 'Bật đồng ý vị trí phía trên để tra địa chỉ'
               }
-              className="min-h-[44px] min-w-0 flex-1 rounded-[10px] border border-line bg-bg-2 px-3 py-2 text-sm text-fg disabled:cursor-not-allowed disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+              className="min-h-[44px] w-full rounded-[10px] border border-line bg-bg-2 px-3 py-2 text-sm text-fg disabled:cursor-not-allowed disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
             />
             <Button
               type="button"
@@ -143,10 +143,10 @@ export function AnchorPicker({
               disabled={!consentGranted || searching}
               onClick={() => void handleSearch()}
               aria-label={`Tìm địa chỉ cho ${title}`}
-              className="shrink-0"
+              className="w-full"
             >
               <Search className="h-3.5 w-3.5" aria-hidden="true" />
-              {searching ? 'Đang tìm…' : 'Tìm'}
+              {searching ? 'Đang tìm…' : 'Tìm địa chỉ'}
             </Button>
           </div>
         </div>
@@ -186,10 +186,12 @@ export function AnchorPicker({
               <button
                 type="button"
                 onClick={() => handleSelectPlace(place)}
-                className="flex min-h-[44px] w-full items-start justify-between gap-2 px-3 py-2.5 text-left text-xs text-fg transition-colors hover:bg-surface-2 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-accent"
+                className="flex min-h-[44px] w-full flex-col items-start gap-1 px-3 py-2.5 text-left text-xs text-fg transition-colors hover:bg-surface-2 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-accent"
               >
-                <span className="line-clamp-2">{place.displayName}</span>
-                <span className="shrink-0 font-mono text-[11px] text-muted">
+                <span className="w-full break-words leading-snug">
+                  {place.displayName}
+                </span>
+                <span className="font-mono text-[11px] text-muted">
                   {place.lat.toFixed(3)}, {place.lng.toFixed(3)}
                 </span>
               </button>

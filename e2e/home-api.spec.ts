@@ -143,6 +143,7 @@ test.describe('F2 Home screen connected to real suggestion APIs', () => {
     page,
     context,
   }) => {
+    await page.clock.setFixedTime(new Date('2026-12-07T05:00:00Z')); // 12:00 VN -> trua
     await setMockSupabaseSession(context, HOME_API_SESSION);
     await page.setViewportSize({ width: 390, height: 844 });
 

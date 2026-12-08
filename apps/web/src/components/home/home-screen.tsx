@@ -82,6 +82,7 @@ import {
   DEFAULT_MIN_REVIEWS,
   MEAL_META,
   formatDistance,
+  getVietnamMeal,
   realSuggestionEngine,
 } from './real-engine';
 import {
@@ -174,6 +175,7 @@ export function HomeScreen({
     isAuthenticated ? 'checking' : 'ready',
   );
   const [meal, setMeal] = React.useState<Meal>('trua');
+  const [mealInitialized, setMealInitialized] = React.useState(false);
   const [weather, setWeather] = React.useState<Weather>('mua');
   const [lunar, setLunar] = React.useState<Lunar>('thuong');
   const [seed, setSeed] = React.useState<number>(3);
@@ -195,6 +197,9 @@ export function HomeScreen({
     React.useState<{ id: string; ago: number }[]>(INITIAL_HISTORY);
   const [negativeCounts, setNegativeCounts] = React.useState<
     Record<string, number>
+  >({});
+  const [feedbackVotes, setFeedbackVotes] = React.useState<
+    Record<string, 'positive' | 'negative'>
   >({});
   const [lockscreenPrefs, setLockscreenPrefs] =
     React.useState<LockscreenPreferences>(DEFAULT_LOCKSCREEN_PREFS);
@@ -224,6 +229,11 @@ export function HomeScreen({
     null,
   );
   const toast = useToast();
+
+  React.useEffect(() => {
+    setMeal(getVietnamMeal());
+    setMealInitialized(true);
+  }, []);
 
   React.useEffect(() => {
     setMode(isAuthenticated ? 'live' : 'demo');
@@ -299,7 +309,7 @@ export function HomeScreen({
   }, [mode, router]);
 
   React.useEffect(() => {
-    if (mode !== 'live' || onboardingGate !== 'ready') return;
+    if (mode !== 'live' || onboardingGate !== 'ready' || !mealInitialized) return;
     const controller = new AbortController();
     let active = true;
 
@@ -357,7 +367,7 @@ export function HomeScreen({
       active = false;
       controller.abort();
     };
-  }, [mode, onboardingGate, meal, reloadTick]);
+  }, [mode, onboardingGate, mealInitialized, meal, reloadTick]);
 
   React.useEffect(() => {
     return () => {
@@ -641,6 +651,10 @@ export function HomeScreen({
       if (mode === 'demo') {
         if (!demoSelectedUiDish) return;
         const restaurantName = demoSelectedUiDish.restaurant.name;
+        setFeedbackVotes((prev) => ({
+          ...prev,
+          [restaurantName]: positive ? 'positive' : 'negative',
+        }));
         if (positive) {
           toast.show(
             `Cảm ơn bạn đã đánh giá hài lòng quán "${restaurantName}".`,
@@ -665,13 +679,15 @@ export function HomeScreen({
       }
 
       if (!liveSuggestion || mutatingAction) return;
+      const restaurantId = liveSuggestion.restaurant.id;
       const restaurantName = liveSuggestion.restaurant.name;
       setMutatingAction('feedback');
       try {
-        const res = await submitRestaurantFeedback(
-          liveSuggestion.restaurant.id,
-          positive,
-        );
+        const res = await submitRestaurantFeedback(restaurantId, positive);
+        setFeedbackVotes((prev) => ({
+          ...prev,
+          [restaurantId]: positive ? 'positive' : 'negative',
+        }));
         if (positive) {
           toast.show(
             `Cảm ơn bạn đã đánh giá hài lòng quán "${restaurantName}".`,
@@ -715,6 +731,7 @@ export function HomeScreen({
     setMinRating(DEFAULT_MIN_RATING);
     setHistory(INITIAL_HISTORY);
     setNegativeCounts({});
+    setFeedbackVotes({});
     toast.show('Đã đặt lại bộ lọc mặc định.', 'info');
   };
 
@@ -755,6 +772,13 @@ export function HomeScreen({
   const isCurrentDishEaten =
     mode === 'live' &&
     Boolean(liveSuggestion && eatenDishId === liveSuggestion.dish.id);
+  const activeRestaurantKey =
+    mode === 'live'
+      ? liveSuggestion?.restaurant.id ?? null
+      : demoSelectedUiDish?.restaurant.name ?? null;
+  const currentFeedbackVote = activeRestaurantKey
+    ? feedbackVotes[activeRestaurantKey] ?? null
+    : null;
 
   return (
     <div className="min-h-screen px-4 py-5 pb-12">
@@ -763,85 +787,86 @@ export function HomeScreen({
         className="mx-auto flex w-full max-w-[430px] flex-col gap-5"
       >
         {/* Top bar */}
-        <header className="flex flex-wrap items-center justify-between gap-4">
-          <div className="flex items-center gap-3">
-            <svg
-              width="40"
-              height="40"
-              viewBox="0 0 40 40"
-              aria-hidden="true"
-              className="shrink-0"
-            >
-              <defs>
-                <linearGradient
-                  id="angiday-logo-grad"
-                  x1="0"
-                  y1="0"
-                  x2="1"
-                  y2="1"
-                >
-                  <stop offset="0%" stopColor="#22d3ee" />
-                  <stop offset="100%" stopColor="#8b5cf6" />
-                </linearGradient>
-              </defs>
-              <rect
-                width="40"
-                height="40"
-                rx="12"
-                fill="url(#angiday-logo-grad)"
-              />
-              <path
-                d="M10 21h20c0 6-4.5 9-10 9s-10-3-10-9z"
-                fill="#ffffff"
-              />
-              <path
-                d="M15 16c0-2 2-2 2-4M20 16c0-2 2-2 2-4M25 16c0-2 2-2 2-4"
-                stroke="#ffffff"
-                strokeWidth="1.8"
-                strokeLinecap="round"
-                fill="none"
-                opacity="0.85"
-              />
-            </svg>
-            <div>
-              <h1 className="font-display text-2xl leading-none font-bold text-fg">
-                Angiday
-              </h1>
-              <p className="mt-1 text-xs text-muted">
-                Hôm nay ăn gì? Để Angiday chọn giúp bạn.
-              </p>
+        <header data-testid="home-header" className="flex flex-col gap-2.5">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex min-w-0 items-center gap-2.5">
+              <svg
+                width="36"
+                height="36"
+                viewBox="0 0 40 40"
+                aria-hidden="true"
+                className="shrink-0"
+              >
+                <defs>
+                  <linearGradient
+                    id="angiday-logo-grad"
+                    x1="0"
+                    y1="0"
+                    x2="1"
+                    y2="1"
+                  >
+                    <stop offset="0%" stopColor="#22d3ee" />
+                    <stop offset="100%" stopColor="#8b5cf6" />
+                  </linearGradient>
+                </defs>
+                <rect
+                  width="40"
+                  height="40"
+                  rx="12"
+                  fill="url(#angiday-logo-grad)"
+                />
+                <path
+                  d="M10 21h20c0 6-4.5 9-10 9s-10-3-10-9z"
+                  fill="#ffffff"
+                />
+                <path
+                  d="M15 16c0-2 2-2 2-4M20 16c0-2 2-2 2-4M25 16c0-2 2-2 2-4"
+                  stroke="#ffffff"
+                  strokeWidth="1.8"
+                  strokeLinecap="round"
+                  fill="none"
+                  opacity="0.85"
+                />
+              </svg>
+              <div className="min-w-0">
+                <h1 className="font-display text-xl leading-none font-bold text-fg">
+                  Angiday
+                </h1>
+                <p className="mt-0.5 truncate text-[11px] text-muted">
+                  Hôm nay ăn gì? Để Angiday chọn giúp bạn.
+                </p>
+              </div>
+            </div>
+            <div className="shrink-0">
+              <ThemeToggle />
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
-            {activeIsPlaceholder ? (
-              <span
-                data-testid="placeholder-badge"
-                className="inline-flex items-center rounded-full border border-warn/45 bg-warn/10 px-3 py-1 text-xs font-medium text-warn"
-              >
-                Dữ liệu quán minh họa
-              </span>
-            ) : null}
+          <nav
+            aria-label="Điều hướng chính"
+            className="flex flex-wrap items-center gap-1.5"
+          >
             <Link
               href="/settings"
               prefetch={false}
-              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-line bg-surface-2 px-3 py-2 text-xs font-semibold text-fg transition-colors hover:border-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+              className="inline-flex min-h-[44px] items-center gap-1 rounded-xl border border-line bg-surface-2 px-2.5 py-2 text-xs font-semibold text-fg transition-colors hover:border-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
             >
               <SlidersHorizontal
-                className="h-3.5 w-3.5 text-accent"
+                className="h-3.5 w-3.5 shrink-0 text-accent"
                 aria-hidden="true"
               />
               Cài đặt
             </Link>
             <Link
               href="/install"
-              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-line bg-surface-2 px-3 py-2 text-xs font-semibold text-fg transition-colors hover:border-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+              aria-label="Cài ứng dụng"
+              className="inline-flex min-h-[44px] items-center gap-1 rounded-xl border border-line bg-surface-2 px-2.5 py-2 text-xs font-semibold text-fg transition-colors hover:border-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
             >
               <Smartphone
-                className="h-3.5 w-3.5 text-accent"
+                className="h-3.5 w-3.5 shrink-0 text-accent"
                 aria-hidden="true"
               />
-              Cài ứng dụng
+              Cài app
             </Link>
             <AuthHeaderControl
               isAuthenticated={mode === 'live'}
@@ -851,13 +876,13 @@ export function HomeScreen({
                 setLiveError(null);
                 setLiveLoading(false);
                 setAnchorReadiness(null);
+                setFeedbackVotes({});
                 setOnboardingGate('ready');
                 toast.show('Đã đăng xuất tài khoản.', 'info');
               }}
               onSignOutError={(msg) => toast.show(msg, 'warn')}
             />
-            <ThemeToggle />
-          </div>
+          </nav>
         </header>
 
         {/* Demo preview banner when unauthenticated or 401 */}
@@ -1020,47 +1045,12 @@ export function HomeScreen({
                   aria-labelledby="suggestion-heading"
                   className="space-y-4 border-t border-line pt-5"
                 >
-                  <div className="flex flex-wrap items-center justify-between gap-3">
-                    <h2
-                      id="suggestion-heading"
-                      className="font-display text-sm font-semibold text-fg"
-                    >
-                      Vì sao chọn món này
-                    </h2>
-                    <div className="flex flex-wrap gap-2">
-                      <Button
-                        type="button"
-                        variant="secondary"
-                        size="sm"
-                        onClick={() => {
-                          void handleShuffle();
-                        }}
-                        disabled={!activeHasSuggestion || mutatingAction !== null}
-                      >
-                        <RefreshCw
-                          className={`h-3.5 w-3.5 ${mutatingAction === 'shuffle' ? 'animate-spin' : ''}`}
-                          aria-hidden="true"
-                        />
-                        {mutatingAction === 'shuffle'
-                          ? 'Đang đổi món...'
-                          : 'Đổi món khác'}
-                      </Button>
-                      <Button
-                        type="button"
-                        variant="primary"
-                        size="sm"
-                        onClick={() => {
-                          void handleEatSelected();
-                        }}
-                        disabled={!activeHasSuggestion || mutatingAction !== null}
-                      >
-                        <Check className="h-3.5 w-3.5" aria-hidden="true" />
-                        {mutatingAction === 'history'
-                          ? 'Đang ghi nhận...'
-                          : 'Tôi chọn món này'}
-                      </Button>
-                    </div>
-                  </div>
+                  <h2
+                    id="suggestion-heading"
+                    className="font-display text-sm font-semibold text-fg"
+                  >
+                    Vì sao chọn món này
+                  </h2>
 
                   {mode === 'live' && (onboardingGate !== 'ready' || liveLoading) ? (
                     <div
@@ -1151,6 +1141,14 @@ export function HomeScreen({
                               <p className="text-xs font-semibold tracking-wide text-accent uppercase">
                                 {mealInfo.label} · {mealTime}
                               </p>
+                              {activeIsPlaceholder ? (
+                                <span
+                                  data-testid="placeholder-badge"
+                                  className="inline-flex items-center rounded-full border border-warn/45 bg-warn/10 px-2.5 py-0.5 text-[11px] font-medium text-warn"
+                                >
+                                  Dữ liệu quán minh họa
+                                </span>
+                              ) : null}
                               {isCurrentDishEaten ? (
                                 <span
                                   data-testid="dish-eaten-badge"
@@ -1231,6 +1229,45 @@ export function HomeScreen({
                           )}
                         </div>
 
+                        <div
+                          data-testid="suggestion-primary-actions"
+                          className="mt-3 flex flex-wrap gap-2"
+                        >
+                          <Button
+                            type="button"
+                            variant="primary"
+                            size="sm"
+                            className="flex-1 whitespace-nowrap"
+                            onClick={() => {
+                              void handleEatSelected();
+                            }}
+                            disabled={!activeHasSuggestion || mutatingAction !== null}
+                          >
+                            <Check className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                            {mutatingAction === 'history'
+                              ? 'Đang ghi nhận...'
+                              : 'Tôi chọn món này'}
+                          </Button>
+                          <Button
+                            type="button"
+                            variant="secondary"
+                            size="sm"
+                            className="flex-1 whitespace-nowrap"
+                            onClick={() => {
+                              void handleShuffle();
+                            }}
+                            disabled={!activeHasSuggestion || mutatingAction !== null}
+                          >
+                            <RefreshCw
+                              className={`h-3.5 w-3.5 shrink-0 ${mutatingAction === 'shuffle' ? 'animate-spin' : ''}`}
+                              aria-hidden="true"
+                            />
+                            {mutatingAction === 'shuffle'
+                              ? 'Đang đổi món...'
+                              : 'Đổi món khác'}
+                          </Button>
+                        </div>
+
                         {liveDetailHref ? (
                           <div className="mt-3">
                             <Link
@@ -1260,25 +1297,40 @@ export function HomeScreen({
                               type="button"
                               variant="secondary"
                               size="sm"
+                              aria-pressed={currentFeedbackVote === 'positive'}
+                              className={
+                                currentFeedbackVote === 'positive'
+                                  ? 'border-good bg-good/20 text-fg ring-1 ring-good/60'
+                                  : undefined
+                              }
                               disabled={mutatingAction !== null}
                               onClick={() => {
                                 void handleFeedback(true);
                               }}
                             >
-                              <ThumbsUp className="h-3.5 w-3.5" aria-hidden="true" />
+                              <ThumbsUp
+                                className={`h-3.5 w-3.5 ${currentFeedbackVote === 'positive' ? 'text-good' : ''}`}
+                                aria-hidden="true"
+                              />
                               Hài lòng
                             </Button>
                             <Button
                               type="button"
                               variant="secondary"
                               size="sm"
+                              aria-pressed={currentFeedbackVote === 'negative'}
+                              className={
+                                currentFeedbackVote === 'negative'
+                                  ? 'border-bad bg-bad/20 text-fg ring-1 ring-bad/60'
+                                  : undefined
+                              }
                               disabled={mutatingAction !== null}
                               onClick={() => {
                                 void handleFeedback(false);
                               }}
                             >
                               <ThumbsDown
-                                className="h-3.5 w-3.5"
+                                className={`h-3.5 w-3.5 ${currentFeedbackVote === 'negative' ? 'text-bad' : ''}`}
                                 aria-hidden="true"
                               />
                               Không hài lòng

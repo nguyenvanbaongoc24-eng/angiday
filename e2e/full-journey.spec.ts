@@ -23,6 +23,7 @@ test.describe('A3.1 Full user journey & accessibility verification', () => {
     page,
     context,
   }) => {
+    await page.clock.setFixedTime(new Date('2026-12-07T05:00:00Z')); // 12:00 VN -> trua (Văn phòng Q1)
     await setMockSupabaseSession(context);
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.setViewportSize({ width: 390, height: 844 });

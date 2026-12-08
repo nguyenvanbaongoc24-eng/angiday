@@ -241,4 +241,164 @@ test.describe('F6 Mobile polish', () => {
       expect((await addressInputs.nth(i).boundingBox())!.height).toBeGreaterThanOrEqual(44);
     }
   });
+
+  test('I5: VN-time default meal, single-line card actions, pressed feedback state, compact header, full-width AnchorPicker, and inline /login email error', async ({
+    page,
+    context,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+
+    // 1. Default meal follows Vietnam time (<10h sang, 10h-15h trua, >=15h toi)
+    const mealCases: Array<{ iso: string; expectedLabel: string }> = [
+      { iso: '2026-12-07T01:00:00Z', expectedLabel: 'Sáng' }, // 08:00 VN
+      { iso: '2026-12-07T05:00:00Z', expectedLabel: 'Trưa' }, // 12:00 VN
+      { iso: '2026-12-07T11:00:00Z', expectedLabel: 'Tối' }, // 18:00 VN
+    ];
+    for (const { iso, expectedLabel } of mealCases) {
+      await page.clock.setFixedTime(new Date(iso));
+      await page.goto('/', { waitUntil: 'networkidle' });
+      const mealGroup = page.getByRole('group', { name: 'Chọn bữa ăn' });
+      await expect(
+        mealGroup.getByRole('button', { name: expectedLabel, exact: true }),
+      ).toHaveAttribute('aria-pressed', 'true');
+    }
+
+    // 2. Primary actions sit inside suggestion card below dish header, single-line (>=44px, <=52px)
+    const card = page.getByTestId('current-suggestion');
+    const dishHeadingBox = (await card.locator('h3').boundingBox())!;
+    const actionsRow = card.getByTestId('suggestion-primary-actions');
+    await expect(actionsRow).toBeVisible();
+    const chooseBtn = actionsRow.getByRole('button', { name: 'Tôi chọn món này' });
+    const shuffleBtn = actionsRow.getByRole('button', { name: 'Đổi món khác' });
+    const chooseBox = (await chooseBtn.boundingBox())!;
+    const shuffleBox = (await shuffleBtn.boundingBox())!;
+    expect(chooseBox.y).toBeGreaterThan(dishHeadingBox.y);
+    expect(chooseBox.height).toBeGreaterThanOrEqual(44);
+    expect(chooseBox.height).toBeLessThanOrEqual(52);
+    expect(shuffleBox.height).toBeGreaterThanOrEqual(44);
+    expect(shuffleBox.height).toBeLessThanOrEqual(52);
+
+    // 3. Feedback buttons keep clear aria-pressed state after clicking
+    const upBtn = card.getByRole('button', { name: 'Hài lòng', exact: true });
+    const downBtn = card.getByRole('button', { name: 'Không hài lòng', exact: true });
+    await expect(upBtn).toHaveAttribute('aria-pressed', 'false');
+    await upBtn.click();
+    await expect(upBtn).toHaveAttribute('aria-pressed', 'true');
+    await expect(downBtn).toHaveAttribute('aria-pressed', 'false');
+    await downBtn.click();
+    await expect(downBtn).toHaveAttribute('aria-pressed', 'true');
+    await expect(upBtn).toHaveAttribute('aria-pressed', 'false');
+
+    // 4. Compact header at 390px when signed in (<= 2 rows, <= 120px height)
+    await setMockSupabaseSession(context, F6_SESSION);
+    await page.route('**/api/settings', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          settings: {
+            avoid: [],
+            mealTimes: { sang: '07:30', trua: '12:00', toi: '19:00' },
+            leadMinutes: 30,
+            repeatWindowDays: 7,
+            minRating: 4.0,
+            locationConsentGranted: true,
+            locationConsentUpdatedAt: '2026-12-06T00:00:00.000Z',
+            onboardingCompleted: true,
+          },
+        }),
+      });
+    });
+    await page.route('**/api/anchors', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          anchors: [
+            { key: 'home', label: 'Nhà', address: 'Quận 1', lat: 10.776, lng: 106.7 },
+          ],
+        }),
+      });
+    });
+    await page.route('**/api/meal-anchors', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ mappings: { sang: 'home', trua: 'home', toi: 'home' } }),
+      });
+    });
+    await page.route('**/api/suggestion?*', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          suggestion: {
+            dish: { id: 'phobo', name: 'Phở bò tái nạm' },
+            restaurant: {
+              id: '20000000-0000-4000-8000-000000000001',
+              name: 'Quán minh họa: Phở Hòa',
+              rating: 4.6,
+              reviewCount: 520,
+              distanceM: 420,
+              is_placeholder: true,
+            },
+            reasons: ['Trời mát dịu'],
+            directions: null,
+            maps: null,
+          },
+          weather: { category: 'mat', temperatureC: 28, fallback: false },
+        }),
+      });
+    });
+
+    await page.goto('/', { waitUntil: 'domcontentloaded' });
+    await expect(page.getByTestId('header-signout-button')).toBeVisible();
+    const headerBox = (await page.getByTestId('home-header').boundingBox())!;
+    expect(headerBox.height).toBeLessThanOrEqual(120);
+
+    // 5. AnchorPicker full-width address input + non-truncated Nominatim result
+    const longAddress =
+      '123 Đường Nguyễn Huệ, Phường Bến Nghé, Quận 1, Thành phố Hồ Chí Minh, 700000, Việt Nam';
+    await page.route('https://nominatim.openstreetmap.org/**', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify([
+          { place_id: 901, display_name: longAddress, lat: '10.7769', lon: '106.7009' },
+        ]),
+      });
+    });
+    await page.goto('/settings', { waitUntil: 'domcontentloaded' });
+    await expect(page.getByRole('button', { name: 'Lưu cài đặt' })).toBeVisible();
+    const labelInputBox = (await page.getByLabel('Tên hiển thị').first().boundingBox())!;
+    const addrInput = page.getByLabel('Địa chỉ (OpenStreetMap)').first();
+    const addrInputBox = (await addrInput.boundingBox())!;
+    expect(Math.abs(addrInputBox.width - labelInputBox.width)).toBeLessThanOrEqual(2);
+
+    await addrInput.fill('Nguyễn Huệ Quận 1');
+    await page.getByRole('button', { name: 'Tìm địa chỉ cho Điểm neo: Nhà' }).click();
+    const resultBtn = page
+      .getByRole('list', { name: 'Kết quả địa chỉ cho Điểm neo: Nhà' })
+      .getByRole('button')
+      .first();
+    await expect(resultBtn).toContainText(longAddress);
+    const hasLineClamp = await resultBtn.locator('span').first().evaluate((el) => {
+      const style = window.getComputedStyle(el);
+      return style.webkitLineClamp !== 'none' && style.overflow === 'hidden';
+    });
+    expect(hasLineClamp).toBe(false);
+
+    // 6. /login email error renders directly below Email input
+    await page.goto('/login', { waitUntil: 'domcontentloaded' });
+    const loginEmailInput = page.getByLabel('Địa chỉ email');
+    await expect(loginEmailInput).toBeVisible();
+    await loginEmailInput.fill('khong-hop-le');
+    await page.getByTestId('magic-link-submit').click();
+    const emailErr = page.getByTestId('email-error');
+    await expect(emailErr).toBeVisible();
+    const emailInputBox = (await loginEmailInput.boundingBox())!;
+    const emailErrBox = (await emailErr.boundingBox())!;
+    expect(emailErrBox.y).toBeGreaterThanOrEqual(emailInputBox.y + emailInputBox.height - 2);
+    expect(emailErrBox.y - (emailInputBox.y + emailInputBox.height)).toBeLessThanOrEqual(24);
+  });
 });
