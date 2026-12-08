@@ -10,7 +10,7 @@ Cập nhật: **2026-12-08** · Toàn bộ mã nguồn vận hành trên **gói 
 - **Xác thực & Tài khoản (`C2.1`, `A2.3`, `A4.4`, `E2`):** Nút **"Tiếp tục với Google (Khuyên dùng)"** nổi bật ở vị trí chính trên `/login`, Magic Link (giới hạn 60 lượt/60 giây, lỗi SMTP tiếng Việt gợi ý dùng Google), xóa tài khoản cứng (yêu cầu phiên mới ≤ 15 phút), bảo vệ route `/settings`, `/onboarding`, `/s/*`.
 - **Giới hạn Beta (`T4` · PR #44):** Bảng `beta_config` (mặc định tối đa 50 người), `beta_invites` (chỉ mời theo email), Supabase Auth Hook `before_user_created` dùng `pg_advisory_xact_lock`, thông báo tiếng Việt trên `/login`, 9 assertions pgTAP.
 - **Triển khai Cloud & Smoke (`M0–M5`, `D1–D6`, `E1–E4`):**
-  - Supabase Cloud (`hdhvmnzrylorpetkxysa`): đã đẩy đủ 16 migration (17 bảng ở schema `public`), đặt đủ 4 Edge Secrets (`ANGIDAY_CRON_SECRET`, `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`), build & deploy Edge Function `scheduler` (`--no-verify-jwt`, xác minh `401` khi thiếu header và `202` khi có `x-angiday-cron`). `pg_cron` chưa bật.
+  - Supabase Cloud (`hdhvmnzrylorpetkxysa`): đã đẩy đủ 16 migration (17 bảng ở schema `public`), đặt đủ 4 Edge Secrets (`ANGIDAY_CRON_SECRET`, `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`), build & deploy Edge Function `scheduler` (`--no-verify-jwt`, xác minh `401` khi thiếu header và `202` khi có `x-angiday-cron`). Vault (`angiday_scheduler_url`, `angiday_scheduler_secret`) và `pg_cron` (`angiday-scheduler-every-minute`) đã bật trên Cloud và trả `HTTP 202`.
   - Vercel Production (`https://angiday-tan.vercel.app`): `pnpm smoke:deployed` đạt **11/11**.
   - Bộ công cụ vận hành: [DEPLOY_RUNBOOK.md](DEPLOY_RUNBOOK.md), `pnpm preflight`, `pnpm diag`, `pnpm beta:invites`, `pnpm measure:delivery`, `pnpm data:next`, [DATA_INVENTORY.md](DATA_INVENTORY.md).
 - **Hoàn thiện luồng người dùng thật trên điện thoại (`F1–F7`):**
@@ -52,5 +52,5 @@ Cập nhật: **2026-12-08** · Toàn bộ mã nguồn vận hành trên **gói 
 
 - **Tạm dừng Supabase Free:** Có thể bị pause sau 7 ngày ít hoạt động; theo dõi email Supabase và kiểm tra định kỳ theo [OPERATIONS.md](OPERATIONS.md).
 - **Điều khoản phi thương mại:** Cả **Vercel Hobby** và **Open-Meteo Free** chỉ dùng cho mục đích phi thương mại; bắt buộc chuyển đổi trước khi thu phí hoặc gắn quảng cáo (xem mục 3 của [HOSTING.md](HOSTING.md)).
-- **Kiểm chứng thực địa trên cloud/thiết bị thật:** Số đo công suất T2 dùng mock push; độ trễ mạng thật tới FCM/APNs/WNS và vCPU thực tế của Supabase Edge cần xác nhận lại với ≥ 20 lượt gửi thật khi bật `pg_cron`.
+- **Kiểm chứng thực địa trên cloud/thiết bị thật:** Số đo công suất T2 dùng mock push; độ trễ mạng thật tới FCM/APNs/WNS và vCPU thực tế của Supabase Edge cần xác nhận lại với ≥ 20 lượt gửi thật trên `pg_cron` đang chạy.
 - **CSP đang ở chế độ Report-Only:** Sau khi chạy ổn định trên beta và không còn cảnh báo vi phạm CSP trong DevTools, chuyển từ `Content-Security-Policy-Report-Only` sang `Content-Security-Policy`.
