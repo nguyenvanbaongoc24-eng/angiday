@@ -100,7 +100,7 @@ limit 14;
 
 ### 2.5. Lịch sử chạy `pg_cron`, Structured Logs & lượt gọi Edge Function
 
-*(Lưu ý: Vì mục 3 dọn `cron.job_run_details` cũ hơn 14 ngày, hãy dùng **Supabase Dashboard → Edge Functions → Usage** làm nguồn chính cho tổng lượt gọi 30 ngày so với ngưỡng 350.000/500.000; log JSON có cấu trúc `{event, claimed, processed}` xem trực tiếp tại **Edge Functions → scheduler → Logs**.)*
+*(Lưu ý: Vì mục 3 dọn `cron.job_run_details` cũ hơn 14 ngày, hãy dùng **Supabase Dashboard → Edge Functions → Usage** làm nguồn chính cho tổng lượt gọi 30 ngày so với ngưỡng 350.000/500.000; log JSON có cấu trúc `{event, claimed, processed}` xem trực tiếp tại **Edge Functions → scheduler → Logs**. Hàm `public.trigger_angiday_scheduler()` đặt `timeout_milliseconds := 5000` — nâng từ 2000ms ở migration `20261207000000_scheduler_timeout_5000.sql` để chịu được độ trễ khởi động nguội (cold start ~2s) của Edge Function trên môi trường thật mà vẫn giữ nguyên `security definer`, `search_path = ''` và `revoke` quyền gọi.)*
 
 ```sql
 -- Số lượt pg_cron gọi Edge Function trong kỳ lưu giữ gần nhất
