@@ -118,7 +118,7 @@ export function SuggestionDetail({
                   ) : (
                     <p className="rounded-lg border border-line bg-surface px-3 py-2 text-xs text-muted">
                       {restaurant.isPlaceholder
-                        ? 'Chưa có bản đồ quán (dữ liệu mẫu)'
+                        ? 'Quán mẫu, chưa có bản đồ'
                         : 'Quán chưa có tọa độ bản đồ'}
                     </p>
                   )}

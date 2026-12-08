@@ -37,7 +37,13 @@ export function createBatchDependencies(client: SupabaseClient, vapid: VapidKeys
       const result = await service.getForDate(job.userId, job.meal, job.localDate), item = result.suggestion;
       if (!item) return null;
       const seed = job.selection?.dishId === item.dish.id && job.selection.restaurantId === item.restaurant.id ? job.selection.seed : suggestionSeed(job.userId, job.localDate, job.meal);
-      const distance = item.restaurant.distanceM === null ? 'chưa rõ khoảng cách' : `${item.restaurant.distanceM} m`;
+      const distance = item.restaurant.is_placeholder
+        ? 'Quán mẫu, chưa có bản đồ'
+        : item.restaurant.distanceM === null
+          ? 'Quán chưa có tọa độ bản đồ'
+          : item.restaurant.distanceM >= 1000
+            ? `${(item.restaurant.distanceM / 1000).toFixed(1).replace('.', ',')} km`
+            : `${item.restaurant.distanceM} m`;
       return { title: item.dish.name, body: `${item.restaurant.name} · ${distance} · ${item.reasons[0] ?? ''}`, icon: '/icons/icon-192.png', data: { suggestionId: job.id }, selection: { dishId: item.dish.id, restaurantId: item.restaurant.id, seed } };
     },
     async send(subscription, payload) { return sendWebPush(subscription, payload, vapid, options.fetcher); },

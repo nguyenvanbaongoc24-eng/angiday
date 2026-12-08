@@ -241,7 +241,7 @@ test.describe('F2 Home screen connected to real suggestion APIs', () => {
     await expect(card.locator('h3')).toHaveText('Cơm tấm sườn bì chả');
     await expect(page.getByTestId('placeholder-badge')).toHaveText('Quán mẫu xem thử');
     await expect(page.getByTestId('location-unverified')).toContainText(
-      'Chưa có bản đồ quán (dữ liệu mẫu)',
+      'Quán mẫu, chưa có bản đồ',
     );
     await expect(card.getByRole('link', { name: /Google Maps/ })).toHaveCount(0);
     await expect(page.getByTestId('suggestion-detail-link')).toHaveCount(0);

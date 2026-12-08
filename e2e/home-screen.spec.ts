@@ -16,7 +16,7 @@ test.describe('A1.3 Home screen (/)', () => {
       'Quán mẫu xem thử',
     );
     await expect(page.getByTestId('location-unverified')).toContainText(
-      'Chưa có bản đồ quán (dữ liệu mẫu)',
+      'Quán mẫu, chưa có bản đồ',
     );
     await expect(
       suggestionCard.getByRole('link', { name: /Google Maps/ }),
