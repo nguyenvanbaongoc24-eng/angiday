@@ -563,7 +563,7 @@ test.describe('F2 Home screen connected to real suggestion APIs', () => {
     );
   });
 
-  test('K2: renders app-styled placeholder when dish has no image_url, blocks random web hotlinks, and renders safe /dishes/ image', async ({
+  test('K2: renders app-styled placeholder for null/hotlink/404 and renders safe /dishes/ image', async ({
     page,
     context,
   }) => {
@@ -577,7 +577,35 @@ test.describe('F2 Home screen connected to real suggestion APIs', () => {
       });
     });
 
-    // 1. Untrusted external hotlink must be ignored and fall back to gradient/art placeholder
+    const externalImageRequests: string[] = [];
+    page.on('request', (req) => {
+      if (req.url().includes('random-web.example')) {
+        externalImageRequests.push(req.url());
+      }
+    });
+
+    // 1. Null imageUrl -> styled placeholder
+    await page.route('**/api/suggestion?*', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          suggestion: {
+            ...VERIFIED_SUGGESTION.suggestion,
+            dish: { id: 'phobo', name: 'Phở bò tái nạm', imageUrl: null },
+          },
+          weather: VERIFIED_SUGGESTION.weather,
+        }),
+      });
+    });
+
+    await page.goto('/', { waitUntil: 'networkidle' });
+    const card = page.getByTestId('current-suggestion');
+    await expect(card.getByTestId('dish-visual-placeholder')).toBeVisible();
+    await expect(card.getByTestId('dish-visual-photo')).toHaveCount(0);
+
+    // 2. Untrusted external hotlink -> blocked with zero outbound requests
+    await page.unroute('**/api/suggestion?*');
     await page.route('**/api/suggestion?*', async (route) => {
       await route.fulfill({
         status: 200,
@@ -597,13 +625,12 @@ test.describe('F2 Home screen connected to real suggestion APIs', () => {
     });
 
     await page.goto('/', { waitUntil: 'networkidle' });
-    const card = page.getByTestId('current-suggestion');
     await expect(card.getByTestId('dish-visual-placeholder')).toBeVisible();
     await expect(card.getByTestId('dish-visual-photo')).toHaveCount(0);
+    expect(externalImageRequests).toEqual([]);
 
-    // 2. Safe local /dishes/ path renders <img> inside suggestion card
+    // 3. Safe local /dishes/ path renders <img> with proper alt and decoded image
     await page.route('**/dishes/phobo.webp', async (route) => {
-      // 1x1 transparent PNG
       await route.fulfill({
         status: 200,
         contentType: 'image/png',
@@ -635,6 +662,36 @@ test.describe('F2 Home screen connected to real suggestion APIs', () => {
     await page.goto('/', { waitUntil: 'networkidle' });
     const photoBox = card.getByTestId('dish-visual-photo');
     await expect(photoBox).toBeVisible();
-    await expect(photoBox.locator('img')).toHaveAttribute('src', '/dishes/phobo.webp');
+    const img = photoBox.locator('img');
+    await expect(img).toHaveAttribute('src', '/dishes/phobo.webp');
+    await expect(img).toHaveAttribute('alt', 'Ảnh món Phở bò tái nạm');
+    expect(await img.evaluate((el: HTMLImageElement) => el.naturalWidth)).toBeGreaterThan(0);
+
+    // 4. Missing local image (404) falls back cleanly via onError to placeholder
+    await page.route('**/dishes/missing.webp', async (route) => {
+      await route.fulfill({ status: 404, body: 'Not found' });
+    });
+    await page.unroute('**/api/suggestion?*');
+    await page.route('**/api/suggestion?*', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          suggestion: {
+            ...VERIFIED_SUGGESTION.suggestion,
+            dish: {
+              id: 'phobo',
+              name: 'Phở bò tái nạm',
+              imageUrl: '/dishes/missing.webp',
+            },
+          },
+          weather: VERIFIED_SUGGESTION.weather,
+        }),
+      });
+    });
+
+    await page.goto('/', { waitUntil: 'networkidle' });
+    await expect(card.getByTestId('dish-visual-placeholder')).toBeVisible();
+    await expect(card.getByTestId('dish-visual-photo')).toHaveCount(0);
   });
 });

@@ -106,6 +106,15 @@ describe('suggestion-client', () => {
 
     const ok = await fetchSuggestion('trua');
     expect(ok.suggestion?.dish.name).toBe('Phở bò tái nạm');
+    expect(ok.suggestion?.dish.imageUrl).toBeNull();
+    const withImg = parseSuggestionPayload({
+      ...SAMPLE_PAYLOAD,
+      suggestion: {
+        ...SAMPLE_PAYLOAD.suggestion,
+        dish: { ...SAMPLE_PAYLOAD.suggestion.dish, imageUrl: '/dishes/phobo.webp' },
+      },
+    });
+    expect(withImg.suggestion?.dish.imageUrl).toBe('/dishes/phobo.webp');
     expect(fetchMock).toHaveBeenNthCalledWith(
       1,
       '/api/suggestion?meal=trua',

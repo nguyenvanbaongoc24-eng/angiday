@@ -1,5 +1,5 @@
 begin;
-select plan(6);
+select plan(9);
 
 select lives_ok(
   $$insert into public.dishes (id, name, meals, temp, is_veg, avoid_tags, illustration, image_url)
@@ -33,6 +33,30 @@ select throws_ok(
   '23514',
   null,
   'rejects path traversal in local image_url'
+);
+
+select throws_ok(
+  $$insert into public.dishes (id, name, meals, temp, is_veg, avoid_tags, illustration, image_url)
+    values ('k2_encoded', 'Encoded traversal', array['trua'], 'tt', false, '{}', '{}'::jsonb, 'https://hdhvmnzrylorpetkxysa.supabase.co/storage/v1/object/public/dishes/%2e%2e/private/a.jpg')$$,
+  '23514',
+  null,
+  'rejects percent-encoded path traversal in Storage image_url'
+);
+
+select throws_ok(
+  $$insert into public.dishes (id, name, meals, temp, is_veg, avoid_tags, illustration, image_url)
+    values ('k2_double_slash', 'Double slash', array['trua'], 'tt', false, '{}', '{}'::jsonb, '/dishes//phobo.webp')$$,
+  '23514',
+  null,
+  'rejects double slash in local image_url'
+);
+
+select throws_ok(
+  $$insert into public.dishes (id, name, meals, temp, is_veg, avoid_tags, illustration, image_url)
+    values ('k2_no_object', 'Missing object segment', array['trua'], 'tt', false, '{}', '{}'::jsonb, 'https://hdhvmnzrylorpetkxysa.supabase.co/storage/v1/object/public/dishes')$$,
+  '23514',
+  null,
+  'rejects Storage URL missing object path'
 );
 
 select throws_ok(

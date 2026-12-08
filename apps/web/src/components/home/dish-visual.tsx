@@ -4,20 +4,55 @@ import * as React from 'react';
 import { DishArt, type DishIllustrationData } from '../lockscreen/dish-art';
 import { cn } from '../ui/cn';
 
-const LOCAL_DISH_IMAGE_RE = /^\/dishes\/[A-Za-z0-9._/-]+$/;
+const LOCAL_DISH_IMAGE_RE =
+  /^\/dishes\/[A-Za-z0-9._-]+(?:\/[A-Za-z0-9._-]+)*$/;
 const SUPABASE_STORAGE_IMAGE_RE =
-  /^https:\/\/[a-z0-9-]+\.supabase\.co\/storage\/v1\/object\/public\/[A-Za-z0-9._/%-]+$/;
+  /^https:\/\/[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.supabase\.co\/storage\/v1\/object\/public\/[A-Za-z0-9._-]+\/[A-Za-z0-9._%-]+(?:\/[A-Za-z0-9._%-]+)*$/;
+const ENCODED_TRAVERSAL_RE = /%(?:2e|2f|5c)/i;
+
+function hasUnsafePathSegments(pathPart: string): boolean {
+  if (
+    pathPart.includes('..') ||
+    pathPart.includes('//') ||
+    pathPart.includes('\\') ||
+    ENCODED_TRAVERSAL_RE.test(pathPart)
+  ) {
+    return true;
+  }
+  let decoded: string;
+  try {
+    decoded = decodeURIComponent(pathPart);
+  } catch {
+    return true;
+  }
+  if (decoded.includes('..') || decoded.includes('//') || decoded.includes('\\')) {
+    return true;
+  }
+  const segments = decoded.split('/');
+  return segments.some((seg) => seg === '.' || seg === '..');
+}
 
 /**
  * Only allow owner-supplied local assets (`/dishes/...`) or free Supabase Storage
- * public bucket objects. Rejects arbitrary external web hotlinks and path traversal.
+ * public bucket objects (`<bucket>/<object>`). Rejects arbitrary external web
+ * hotlinks, double slashes, dot segments, query strings, and percent-encoded traversal.
  */
 export function sanitizeDishImageUrl(raw: unknown): string | null {
   if (typeof raw !== 'string') return null;
   const trimmed = raw.trim();
-  if (!trimmed || trimmed.includes('..') || trimmed.includes('\\')) return null;
-  if (LOCAL_DISH_IMAGE_RE.test(trimmed)) return trimmed;
-  if (SUPABASE_STORAGE_IMAGE_RE.test(trimmed)) return trimmed;
+  if (!trimmed) return null;
+
+  if (LOCAL_DISH_IMAGE_RE.test(trimmed)) {
+    const rel = trimmed.slice('/dishes/'.length);
+    return hasUnsafePathSegments(rel) ? null : trimmed;
+  }
+
+  if (SUPABASE_STORAGE_IMAGE_RE.test(trimmed)) {
+    const marker = '/storage/v1/object/public/';
+    const rel = trimmed.slice(trimmed.indexOf(marker) + marker.length);
+    return hasUnsafePathSegments(rel) ? null : trimmed;
+  }
+
   return null;
 }
 
@@ -27,7 +62,7 @@ export function getDishEmoji(
   isVeg?: boolean,
 ): string {
   const id = (dishId ?? '').toLowerCase();
-  if (isVeg || id.includes('chay') || id.includes('nam')) return '🥗';
+  if (isVeg || id.includes('chay') || id.includes('launam')) return '🥗';
   if (id.includes('banhmi') || id.includes('banhxeo') || id.includes('banhcuon')) {
     return '🥖';
   }
@@ -71,7 +106,7 @@ export function DishVisual({
       >
         <img
           src={safeUrl}
-          alt={name}
+          alt={`Ảnh món ${name}`}
           loading="lazy"
           decoding="async"
           onError={() => setFailedUrl(safeUrl)}
@@ -90,7 +125,7 @@ export function DishVisual({
       {!compact ? (
         <span
           aria-hidden="true"
-          className="pointer-events-none absolute right-2.5 bottom-2.5 inline-flex h-8 w-8 items-center justify-center rounded-full border border-white/25 bg-black/35 text-base shadow-sm backdrop-blur-sm"
+          className="pointer-events-none absolute right-2.5 bottom-2.5 inline-flex h-8 w-8 items-center justify-center rounded-full border border-white/25 bg-black/45 text-base shadow-sm backdrop-blur-sm"
         >
           {emoji}
         </span>

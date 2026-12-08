@@ -35,20 +35,43 @@ function demoSlugForDish(dishId) {
   return `demo-${clean}`;
 }
 
-const LOCAL_DISH_IMAGE_RE = /^\/dishes\/[A-Za-z0-9._/-]+$/;
+const LOCAL_DISH_IMAGE_RE =
+  /^\/dishes\/[A-Za-z0-9._-]+(?:\/[A-Za-z0-9._-]+)*$/;
 const SUPABASE_STORAGE_IMAGE_RE =
-  /^https:\/\/[a-z0-9-]+\.supabase\.co\/storage\/v1\/object\/public\/[A-Za-z0-9._/%-]+$/;
+  /^https:\/\/[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.supabase\.co\/storage\/v1\/object\/public\/[A-Za-z0-9._-]+\/[A-Za-z0-9._%-]+(?:\/[A-Za-z0-9._%-]+)*$/;
+const ENCODED_TRAVERSAL_RE = /%(?:2e|2f|5c)/i;
 
 function validateDishImageUrl(raw, dishId) {
-  if (raw === undefined || raw === null || raw === '') return null;
+  if (raw === undefined || raw === null) return null;
   if (typeof raw !== 'string') {
     throw new Error(`image_url không hợp lệ cho món "${dishId}".`);
   }
   const trimmed = raw.trim();
+  if (!trimmed) return null;
+
+  const isLocal = LOCAL_DISH_IMAGE_RE.test(trimmed);
+  const isStorage = SUPABASE_STORAGE_IMAGE_RE.test(trimmed);
+  let decoded = '';
+  try {
+    decoded = decodeURIComponent(trimmed);
+  } catch {
+    throw new Error(`image_url cho món "${dishId}" chứa mã phần trăm không hợp lệ.`);
+  }
+  const segments = (isLocal
+    ? decoded.slice('/dishes/'.length)
+    : isStorage
+      ? decoded.slice(decoded.indexOf('/storage/v1/object/public/') + '/storage/v1/object/public/'.length)
+      : ''
+  ).split('/');
+
   if (
+    (!isLocal && !isStorage) ||
     trimmed.includes('..') ||
     trimmed.includes('\\') ||
-    (!LOCAL_DISH_IMAGE_RE.test(trimmed) && !SUPABASE_STORAGE_IMAGE_RE.test(trimmed))
+    ENCODED_TRAVERSAL_RE.test(trimmed) ||
+    decoded.includes('..') ||
+    decoded.includes('\\') ||
+    segments.some((s) => s === '.' || s === '..' || s === '')
   ) {
     throw new Error(
       `image_url cho món "${dishId}" chỉ chấp nhận /dishes/... hoặc Supabase Storage public bucket (không hotlink web ngoài).`,
@@ -88,7 +111,7 @@ export function generateDishesUpsertSql(seedData) {
       `  is_veg = excluded.is_veg,`,
       `  avoid_tags = excluded.avoid_tags,`,
       `  illustration = excluded.illustration,`,
-      `  image_url = excluded.image_url;`,
+      `  image_url = coalesce(excluded.image_url, public.dishes.image_url);`,
       '',
     );
   }
