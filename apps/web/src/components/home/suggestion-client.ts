@@ -42,6 +42,11 @@ export interface ApiWeather {
   category: Weather;
   temperatureC: number | null;
   fallback: boolean;
+  condition?: string | null;
+  label?: string | null;
+  anchorName?: string | null;
+  observedAt?: string | null;
+  source?: 'current' | 'hourly' | 'fallback';
 }
 
 export interface ApiSuggestionPayload {
@@ -138,7 +143,16 @@ function parseDirections(raw: unknown): ApiSuggestionDirections | null {
 
 function parseWeather(raw: unknown): ApiWeather {
   if (!raw || typeof raw !== 'object') {
-    return { category: 'mat', temperatureC: null, fallback: true };
+    return {
+      category: 'mat',
+      temperatureC: null,
+      fallback: true,
+      condition: null,
+      label: null,
+      anchorName: null,
+      observedAt: null,
+      source: 'fallback',
+    };
   }
   const record = raw as Record<string, unknown>;
   const category: Weather =
@@ -152,7 +166,40 @@ function parseWeather(raw: unknown): ApiWeather {
       ? record.temperatureC
       : null;
   const fallback = Boolean(record.fallback);
-  return { category, temperatureC, fallback };
+  const condition =
+    typeof record.condition === 'string' && record.condition.trim().length > 0
+      ? record.condition.trim()
+      : null;
+  const label =
+    typeof record.label === 'string' && record.label.trim().length > 0
+      ? record.label.trim()
+      : null;
+  const anchorName =
+    typeof record.anchorName === 'string' && record.anchorName.trim().length > 0
+      ? record.anchorName.trim()
+      : null;
+  const observedAt =
+    typeof record.observedAt === 'string' && /^\d{2}:\d{2}$/.test(record.observedAt.trim())
+      ? record.observedAt.trim()
+      : null;
+  const source =
+    record.source === 'current' ||
+    record.source === 'hourly' ||
+    record.source === 'fallback'
+      ? record.source
+      : fallback
+        ? 'fallback'
+        : undefined;
+  return {
+    category,
+    temperatureC,
+    fallback,
+    ...(condition !== null ? { condition } : {}),
+    ...(label !== null ? { label } : {}),
+    ...(anchorName !== null ? { anchorName } : {}),
+    ...(observedAt !== null ? { observedAt } : {}),
+    ...(source !== undefined ? { source } : {}),
+  };
 }
 
 export function parseSuggestionPayload(raw: unknown): ApiSuggestionPayload {
@@ -256,21 +303,42 @@ export function getSuggestionDetailHref(
   return `/s/${encodeURIComponent(trimmed)}`;
 }
 
-export function formatWeatherLabel(weather: ApiWeather): string {
-  const categoryLabel =
-    weather.category === 'mua'
-      ? 'Mưa'
-      : weather.category === 'nong'
-        ? 'Nắng nóng'
-        : 'Dịu mát';
+function resolveWeatherText(weather: ApiWeather): string {
+  if (typeof weather.label === 'string' && weather.label.trim().length > 0) {
+    return weather.label.trim();
+  }
+  return weather.category === 'mua'
+    ? 'Mưa'
+    : weather.category === 'nong'
+      ? 'Nắng nóng'
+      : 'Dịu mát';
+}
 
-  if (weather.temperatureC !== null) {
-    return `${categoryLabel} · ${Math.round(weather.temperatureC)}°C`;
-  }
+export function formatWeatherLabel(weather: ApiWeather): string {
   if (weather.fallback) {
-    return `${categoryLabel} (mặc định)`;
+    return 'Chưa lấy được thời tiết';
   }
-  return categoryLabel;
+  const label = resolveWeatherText(weather);
+  if (weather.temperatureC !== null) {
+    return `${label} · ${Math.round(weather.temperatureC)}°C`;
+  }
+  return label;
+}
+
+export function formatWeatherSource(
+  weather: ApiWeather,
+  fallbackAnchorName?: string,
+): string | null {
+  if (weather.fallback) return null;
+  const anchor =
+    (typeof weather.anchorName === 'string' && weather.anchorName.trim()) ||
+    (typeof fallbackAnchorName === 'string' && fallbackAnchorName.trim()) ||
+    'điểm neo';
+  const label = resolveWeatherText(weather);
+  const timePart = weather.observedAt ? ` lúc ${weather.observedAt}` : '';
+  const tempPart =
+    weather.temperatureC !== null ? `, ${Math.round(weather.temperatureC)}°C` : '';
+  return `Thời tiết tại ${anchor}${timePart}: ${label}${tempPart}`;
 }
 
 export async function fetchSuggestion(

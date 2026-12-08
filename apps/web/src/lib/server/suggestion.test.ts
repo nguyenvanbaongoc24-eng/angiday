@@ -43,7 +43,10 @@ describe('suggestion service', () => {
     expect(result.suggestion?.restaurant.distanceM).toBeNull();
     expect(result.suggestion?.directions).toBeNull();
     expect(result.suggestion?.maps).toBeNull();
-    expect(result.suggestion?.reasons[5]).toBe('Chưa có dữ liệu khoảng cách tới quán.');
+    expect(result.suggestion?.reasons).toHaveLength(5);
+    expect(result.suggestion?.reasons.at(-1)).toBe('Chưa có dữ liệu khoảng cách tới quán.');
+    expect(result.suggestion?.reasons.some(r => /Trời|Mưa|Nắng|Dịu/i.test(r))).toBe(false);
+    expect(result.weather.fallback).toBe(true);
   });
   it('returns null directions for a verified restaurant without coordinates', async () => {
     const data = sample(); data.dishes = [data.dishes[0]]; data.restaurants[0].lat = null;
@@ -102,5 +105,40 @@ describe('suggestion service', () => {
     data.dishes = [{ ...data.dishes[0], imageUrl: null }];
     const withoutImg = await service.get('u', 'trua');
     expect(withoutImg.suggestion?.dish.imageUrl).toBeNull();
+  });
+  it('returns weather transparency metadata and matches reason label to WMO data (L2/L3)', async () => {
+    const data = sample();
+    data.mealTime = '17:00';
+    const weatherGet = vi.fn().mockResolvedValue({
+      weather: 'mat',
+      temperature: 30,
+      fallback: false,
+      condition: 'nang',
+      label: 'Nắng',
+      observedAt: '17:00',
+      source: 'hourly',
+    });
+    const service = createSuggestionService({
+      repository: { load: vi.fn().mockResolvedValue(data), save: vi.fn() },
+      weather: { get: weatherGet },
+      now: () => new Date('2026-12-07T04:00:00Z'),
+    });
+    const result = await service.get('u', 'trua');
+    expect(weatherGet).toHaveBeenCalledWith(10, 106, {
+      now: new Date('2026-12-07T04:00:00Z'),
+      targetDate: '2026-12-07',
+      targetTime: '17:00',
+    });
+    expect(result.weather).toMatchObject({
+      category: 'mat',
+      temperatureC: 30,
+      fallback: false,
+      condition: 'nang',
+      label: 'Nắng',
+      anchorName: 'Nhà',
+      observedAt: '17:00',
+      source: 'hourly',
+    });
+    expect(result.suggestion?.reasons[0]).toBe('Nắng 30°C: hợp với món này.');
   });
 });
