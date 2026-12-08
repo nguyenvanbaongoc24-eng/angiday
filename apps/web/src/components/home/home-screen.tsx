@@ -90,6 +90,7 @@ import {
   SuggestionApiError,
   fetchSuggestion,
   formatWeatherLabel,
+  formatWeatherSource,
   getSuggestionDetailHref,
   recordEatenDish,
   shuffleSuggestion,
@@ -472,6 +473,8 @@ export function HomeScreen({
 
   const liveSuggestion = mode === 'live' ? livePayload?.suggestion ?? null : null;
   const liveWeather = mode === 'live' ? livePayload?.weather ?? null : null;
+  const liveWeatherSource =
+    liveWeather ? formatWeatherSource(liveWeather, anchorName) : null;
   const liveDetailHref = getSuggestionDetailHref(liveSuggestion);
 
   const activeHasSuggestion =
@@ -993,7 +996,7 @@ export function HomeScreen({
                     >
                       Bối cảnh bữa ăn
                     </h2>
-                    {mode === 'live' && liveWeather ? (
+                    {mode === 'live' && liveWeather && !liveWeather.fallback ? (
                       <span
                         data-testid="live-weather-badge"
                         className="inline-flex items-center gap-1.5 rounded-full border border-line bg-bg-2 px-3 py-1 text-xs font-medium text-fg"
@@ -1205,6 +1208,18 @@ export function HomeScreen({
                                   : `${formatDistance(null)} · ${anchorName}`}
                               </span>
                             </p>
+                            {liveWeatherSource ? (
+                              <p
+                                data-testid="suggestion-weather-source"
+                                className="mt-1.5 inline-flex items-center gap-1.5 rounded-lg border border-line/80 bg-surface/80 px-2.5 py-1 text-[11px] font-medium text-muted"
+                              >
+                                <CloudSun
+                                  className="h-3.5 w-3.5 shrink-0 text-accent"
+                                  aria-hidden="true"
+                                />
+                                <span>{liveWeatherSource}</span>
+                              </p>
+                            ) : null}
                           </div>
 
                           {displayDirections ? (

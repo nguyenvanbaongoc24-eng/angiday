@@ -694,4 +694,73 @@ test.describe('F2 Home screen connected to real suggestion APIs', () => {
     await expect(card.getByTestId('dish-visual-placeholder')).toBeVisible();
     await expect(card.getByTestId('dish-visual-photo')).toHaveCount(0);
   });
+
+  test('L3: displays transparent weather source in suggestion card and hides it when weather is unavailable', async ({
+    page,
+  }) => {
+    await setMockSupabaseSession(page);
+    await page.route('**/api/settings', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify(COMPLETED_SETTINGS_PAYLOAD),
+      });
+    });
+
+    await page.route('**/api/suggestion?*', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          suggestion: VERIFIED_SUGGESTION.suggestion,
+          weather: {
+            category: 'mat',
+            temperatureC: 30,
+            fallback: false,
+            condition: 'nang',
+            label: 'Nắng',
+            anchorName: 'Nhà',
+            observedAt: '17:00',
+            source: 'current',
+          },
+        }),
+      });
+    });
+
+    await page.goto('/', { waitUntil: 'networkidle' });
+    const card = page.getByTestId('current-suggestion');
+    await expect(card.getByTestId('suggestion-weather-source')).toHaveText(
+      'Thời tiết tại Nhà lúc 17:00: Nắng, 30°C',
+    );
+    await expect(page.getByTestId('live-weather-badge')).toContainText('Nắng · 30°C');
+
+    // Weather unavailable -> omit weather source & badge instead of guessing
+    await page.unroute('**/api/suggestion?*');
+    await page.route('**/api/suggestion?*', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          suggestion: {
+            ...VERIFIED_SUGGESTION.suggestion,
+            reasons: ['Ngày thường: không có kiêng kỵ theo ngày âm lịch.'],
+          },
+          weather: {
+            category: 'mat',
+            temperatureC: null,
+            fallback: true,
+            condition: null,
+            label: null,
+            anchorName: 'Nhà',
+            observedAt: null,
+            source: 'fallback',
+          },
+        }),
+      });
+    });
+
+    await page.goto('/', { waitUntil: 'networkidle' });
+    await expect(card.getByTestId('suggestion-weather-source')).toHaveCount(0);
+    await expect(page.getByTestId('live-weather-badge')).toHaveCount(0);
+  });
 });

@@ -1,5 +1,17 @@
 export type Meal = 'sang' | 'trua' | 'toi';
 export type Weather = 'nong' | 'mua' | 'mat';
+export type WeatherCondition =
+  | 'nang'
+  | 'it_may'
+  | 'co_may'
+  | 'nhieu_may'
+  | 'suong_mu'
+  | 'mua_phun'
+  | 'mua'
+  | 'mua_rao'
+  | 'dong'
+  | 'tuyet';
+export type WeatherSource = 'current' | 'hourly' | 'fallback';
 export type Lunar = 'thuong' | 'mung1' | 'ram';
 export type DishTemperature = 'nong' | 'tt' | 'mat';
 export type AvoidTag = 'thitcho' | 'vit' | 'haisan' | 'cay' | 'noitang' | 'thitbo';
@@ -9,6 +21,10 @@ export interface Context {
   dishes: Dish[]; meal: Meal; weather: Weather; lunar: Lunar;
   /** Undefined preserves prototype copy; null means actual temperature is unavailable. */
   temperatureC?: number | null;
+  /** Exact Vietnamese weather label from WMO classification (e.g. 'Nắng', 'Mưa phùn', 'Sương mù'). */
+  weatherLabel?: string | null;
+  /** True when live weather could not be fetched; engine omits weather score & reason instead of guessing. */
+  weatherUnavailable?: boolean;
   /** Restaurant IDs excluded after repeated negative feedback. */
   blacklistRestaurantIds?: readonly string[];
   settings: { avoid: AvoidTag[]; window: 7 | 30; minRating: number; minReviews: number; blockedRestaurants?: string[] };

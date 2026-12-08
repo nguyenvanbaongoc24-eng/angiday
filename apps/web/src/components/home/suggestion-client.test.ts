@@ -3,6 +3,7 @@ import {
   SuggestionApiError,
   fetchSuggestion,
   formatWeatherLabel,
+  formatWeatherSource,
   getSuggestionDetailHref,
   parseSuggestionPayload,
   recordEatenDish,
@@ -67,10 +68,11 @@ describe('suggestion-client', () => {
       weather: { category: 'mat', temperatureC: null, fallback: true },
     });
     expect(parsed.suggestion).toBeNull();
-    expect(formatWeatherLabel(parsed.weather)).toBe('Dịu mát (mặc định)');
+    expect(formatWeatherLabel(parsed.weather)).toBe('Chưa lấy được thời tiết');
+    expect(formatWeatherSource(parsed.weather, 'Nhà')).toBeNull();
   });
 
-  it('formats weather labels for all categories', () => {
+  it('formats weather labels and transparent weather source for all categories (L3)', () => {
     expect(
       formatWeatherLabel({ category: 'mua', temperatureC: 24.4, fallback: false }),
     ).toBe('Mưa · 24°C');
@@ -80,6 +82,28 @@ describe('suggestion-client', () => {
     expect(
       formatWeatherLabel({ category: 'mat', temperatureC: null, fallback: false }),
     ).toBe('Dịu mát');
+    expect(
+      formatWeatherSource({
+        category: 'mat',
+        temperatureC: 30.1,
+        fallback: false,
+        label: 'Nắng',
+        anchorName: 'Nhà',
+        observedAt: '17:00',
+      }),
+    ).toBe('Thời tiết tại Nhà lúc 17:00: Nắng, 30°C');
+    expect(
+      formatWeatherSource(
+        {
+          category: 'mua',
+          temperatureC: 26.4,
+          fallback: false,
+          label: 'Mưa phùn',
+          observedAt: '12:00',
+        },
+        'Công ty',
+      ),
+    ).toBe('Thời tiết tại Công ty lúc 12:00: Mưa phùn, 26°C');
   });
 
   it('calls GET /api/suggestion and surfaces 401 and 409 anchor_missing errors', async () => {

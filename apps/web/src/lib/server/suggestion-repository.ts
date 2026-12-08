@@ -5,7 +5,7 @@ import { fetchAllPages } from './pagination';
 import { DEFAULT_MIN_REVIEWS } from '@angiday/engine';
 import { computeBlockedRestaurantIds } from './feedback';
 export interface Session { id: string; client: SupabaseClient }
-interface SettingsRow { avoid_tags: AvoidTag[]; repeat_window: 7 | 30; min_rating: number; min_reviews: number; location_consent_granted: boolean }
+interface SettingsRow { avoid_tags: AvoidTag[]; repeat_window: 7 | 30; min_rating: number; min_reviews: number; location_consent_granted: boolean; meal_times?: Record<string, string> | null }
 interface AnchorRow { id: string; name: string; lat: number | null; lng: number | null }
 interface DishRow { id: string; name: string; meals: Meal[]; temp: DishTemperature; is_veg: boolean; avoid_tags: AvoidTag[]; image_url?: string | null }
 interface RestaurantRow { id: string; name: string; rating: number; review_count: number | null; lat: number | null; lng: number | null; verified_at: string | null; is_placeholder: boolean; is_hidden?: boolean }
@@ -23,7 +23,7 @@ export function suggestionRepository(session: Session, serviceClient: () => Supa
       if (userId !== session.id) throw new Error('Invalid user');
       const start = new Date(Date.parse(`${day}T00:00:00+07:00`) - 30 * 86_400_000).toISOString();
       const [settings, mappings, anchors, dishes, restaurants, links, history, selections, negativeFeedback] = await Promise.all([
-        client.from('user_settings').select('avoid_tags,repeat_window,min_rating,min_reviews,location_consent_granted').eq('user_id', userId).maybeSingle(),
+        client.from('user_settings').select('avoid_tags,repeat_window,min_rating,min_reviews,location_consent_granted,meal_times').eq('user_id', userId).maybeSingle(),
         client.from('meal_anchors').select('anchor_id').eq('user_id', userId).eq('meal', meal).maybeSingle(),
         fetchAllPages((from, to) => client.from('anchors').select('id,name,lat,lng').eq('user_id', userId).order('id').range(from, to)),
         fetchAllPages((from, to) => client.from('dishes').select('*').order('id').range(from, to)),
@@ -38,8 +38,10 @@ export function suggestionRepository(session: Session, serviceClient: () => Supa
       const anchor = anchorRows.find(a => a.id === mappings.data?.anchor_id);
       const selection = selections.data as SelectionRow | null;
       const blacklistRestaurantIds = computeBlockedRestaurantIds((negativeFeedback as Array<{ restaurant_id: string }>).map(row => row.restaurant_id));
+      const rawMealTime = settingsRow?.meal_times && typeof settingsRow.meal_times === 'object' ? settingsRow.meal_times[meal] : null;
       return {
         anchor: settingsRow?.location_consent_granted && anchor && anchor.lat !== null && anchor.lng !== null ? { name: anchor.name, lat: Number(anchor.lat), lng: Number(anchor.lng) } : null,
+        mealTime: typeof rawMealTime === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(rawMealTime) ? rawMealTime : null,
         settings: { avoid: settingsRow?.avoid_tags ?? [], window: settingsRow?.repeat_window ?? 7, minRating: Number(settingsRow?.min_rating ?? 4), minReviews: settingsRow?.min_reviews ?? DEFAULT_MIN_REVIEWS },
         blacklistRestaurantIds,
         dishes: (dishes as DishRow[]).map(d => ({ id: d.id, name: d.name, meals: d.meals, temp: d.temp, veg: d.is_veg, avoid: d.avoid_tags, imageUrl: typeof d.image_url === 'string' ? d.image_url : null })),

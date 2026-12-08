@@ -38,6 +38,7 @@ export {
   SuggestionApiError,
   fetchSuggestion,
   formatWeatherLabel,
+  formatWeatherSource,
   getSuggestionDetailHref,
   parseSuggestionPayload,
   recordEatenDish,

@@ -32,7 +32,7 @@ export function evaluate(ctx: Context): EvalResult[] {
     else if (ago !== null && ago < ctx.settings.window) drop = ago === 0 ? 'Vừa chọn hôm nay' : `Mới ăn ${ago} ngày trước`;
     else if (spot.rating < ctx.settings.minRating) drop = `Quán ${spot.rating.toFixed(1)}★, dưới ngưỡng ${ctx.settings.minRating.toFixed(1)}★`;
     else if (spot.reviewCount == null || spot.reviewCount < ctx.settings.minReviews) drop = 'Quán không đủ số đánh giá tối thiểu';
-    const wb = weatherScores[ctx.weather][d.temp];
+    const wb = ctx.weatherUnavailable ? 0 : weatherScores[ctx.weather][d.temp];
     const lb = ctx.lunar !== 'thuong' && d.veg ? 6 : 0;
     return { d, score: Math.max(1, 10 + wb + lb + (spot.rating - 4) * 4), drop, wb, lb };
   });
@@ -57,11 +57,37 @@ export function shuffle(ctx: Context, currentId: string | null, seed: number): S
 }
 export function reasonsFor(x: EvalResult, ctx: Context): string[] {
   const d = x.d, w = weather[ctx.weather], R: string[] = [];
-  const temp = ctx.temperatureC === undefined ? w.t : ctx.temperatureC;
-  const suffix = temp === null ? '' : ` ${temp}°C`;
-  const weatherText = ctx.temperatureC === undefined ? w.txt : (ctx.weather === 'mua' ? 'Mưa' : ctx.weather === 'nong' ? 'Nắng' : 'Dịu mát') + suffix;
-  if (x.wb > 0) R.push(ctx.weather === 'mua' ? `Trời mưa${suffix}: ưu tiên món nóng, ấm bụng.` : ctx.weather === 'nong' ? `Trời nắng${suffix}: ưu tiên món mát, nhẹ bụng.` : `Trời dịu${suffix}: hợp với món này.`);
-  else R.push(`${weatherText}: món này vẫn phù hợp, không bị trừ điểm nặng.`);
+  if (!ctx.weatherUnavailable) {
+    const temp = ctx.temperatureC === undefined ? w.t : ctx.temperatureC;
+    const suffix = temp === null ? '' : ` ${temp}°C`;
+    const customLabel = typeof ctx.weatherLabel === 'string' && ctx.weatherLabel.trim().length > 0 ? ctx.weatherLabel.trim() : null;
+    const weatherText = customLabel
+      ? `${customLabel}${suffix}`
+      : ctx.temperatureC === undefined
+        ? w.txt
+        : (ctx.weather === 'mua' ? 'Mưa' : ctx.weather === 'nong' ? 'Nắng' : 'Dịu mát') + suffix;
+    if (x.wb > 0) {
+      if (customLabel) {
+        R.push(
+          ctx.weather === 'mua'
+            ? `${customLabel}${suffix}: ưu tiên món nóng, ấm bụng.`
+            : ctx.weather === 'nong'
+              ? `${customLabel}${suffix}: ưu tiên món mát, nhẹ bụng.`
+              : `${customLabel}${suffix}: hợp với món này.`,
+        );
+      } else {
+        R.push(
+          ctx.weather === 'mua'
+            ? `Trời mưa${suffix}: ưu tiên món nóng, ấm bụng.`
+            : ctx.weather === 'nong'
+              ? `Trời nắng${suffix}: ưu tiên món mát, nhẹ bụng.`
+              : `Trời dịu${suffix}: hợp với món này.`,
+        );
+      }
+    } else {
+      R.push(`${weatherText}: món này vẫn phù hợp, không bị trừ điểm nặng.`);
+    }
+  }
   if (ctx.lunar === 'mung1') R.push(d.veg ? 'Mùng 1 âm: món chay được cộng điểm, đồng thời đã loại thịt vịt và thịt chó.' : 'Mùng 1 âm: đã loại thịt vịt và thịt chó khỏi danh sách.');
   else if (ctx.lunar === 'ram') R.push(d.veg ? 'Rằm: món chay được ưu tiên.' : 'Rằm: ưu tiên món chay nếu có, món này chưa phải chay nên điểm thấp hơn.');
   else R.push('Ngày thường: không có kiêng kỵ theo ngày âm lịch.');
@@ -79,9 +105,17 @@ export function reasonsFor(x: EvalResult, ctx: Context): string[] {
 }
 export function shortWhy(x: EvalResult, ctx: Context): string {
   if (ctx.lunar !== 'thuong' && x.d.veg) return (ctx.lunar === 'mung1' ? 'Mùng 1 âm' : 'Rằm') + ' · món chay thanh tịnh';
-  if (x.wb > 0) {
+  if (!ctx.weatherUnavailable && x.wb > 0) {
     const temperature = ctx.temperatureC === undefined ? weather[ctx.weather].t : ctx.temperatureC;
     const suffix = temperature === null ? '' : ` ${temperature}°C`;
+    const customLabel = typeof ctx.weatherLabel === 'string' && ctx.weatherLabel.trim().length > 0 ? ctx.weatherLabel.trim() : null;
+    if (customLabel) {
+      return ctx.weather === 'mua'
+        ? `${customLabel}${suffix} · món nóng ấm bụng`
+        : ctx.weather === 'nong'
+          ? `${customLabel}${suffix} · món mát nhẹ bụng`
+          : `${customLabel}${suffix} · hợp thời tiết`;
+    }
     return ctx.weather === 'mua' ? `Trời mưa${suffix} · món nóng ấm bụng` : ctx.weather === 'nong' ? `Nắng${suffix} · món mát nhẹ bụng` : `Trời dịu${suffix} · hợp thời tiết`;
   }
   return 'Không lặp món ' + (ctx.settings.window === 7 ? 'trong tuần' : 'trong tháng');

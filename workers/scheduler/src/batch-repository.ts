@@ -21,7 +21,7 @@ export function createBatchDependencies(client: SupabaseClient, vapid: VapidKeys
       for (const job of batch.jobs) tokens.set(job.id, job.claimToken);
       return batch.jobs;
     },
-    async weather(jobs) { return loadBatchWeather(jobs, rpc, options.fetcher); },
+    async weather(jobs) { return loadBatchWeather(jobs, rpc, options.fetcher, options.now); },
     async build(raw, weather) {
       const job = raw as ClaimedJob;
       const history = job.history.map(h => ({ id: h.id, ago: Math.floor((Date.parse(`${job.localDate}T00:00:00Z`) - Date.parse(`${new Date(new Date(h.eatenAt).getTime() + 7 * 3_600_000).toISOString().slice(0, 10)}T00:00:00Z`)) / 86_400_000) })).filter(h => h.ago >= 0);
