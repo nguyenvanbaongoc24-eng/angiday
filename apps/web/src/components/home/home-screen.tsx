@@ -844,12 +844,12 @@ export function HomeScreen({
 
           <nav
             aria-label="Điều hướng chính"
-            className="flex flex-wrap items-center gap-1.5"
+            className="flex flex-wrap items-center gap-1"
           >
             <Link
               href="/settings"
               prefetch={false}
-              className="inline-flex min-h-[44px] items-center gap-1 rounded-xl border border-line bg-surface-2 px-2.5 py-2 text-xs font-semibold text-fg transition-colors hover:border-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+              className="inline-flex min-h-[44px] items-center gap-1 rounded-xl border border-line bg-surface-2 px-2 py-2 text-[11px] font-semibold whitespace-nowrap text-fg transition-colors hover:border-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
             >
               <SlidersHorizontal
                 className="h-3.5 w-3.5 shrink-0 text-accent"
@@ -859,8 +859,8 @@ export function HomeScreen({
             </Link>
             <Link
               href="/install"
-              aria-label="Cài ứng dụng"
-              className="inline-flex min-h-[44px] items-center gap-1 rounded-xl border border-line bg-surface-2 px-2.5 py-2 text-xs font-semibold text-fg transition-colors hover:border-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+              title="Cài ứng dụng"
+              className="inline-flex min-h-[44px] items-center gap-1 rounded-xl border border-line bg-surface-2 px-2 py-2 text-[11px] font-semibold whitespace-nowrap text-fg transition-colors hover:border-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
             >
               <Smartphone
                 className="h-3.5 w-3.5 shrink-0 text-accent"
@@ -1231,13 +1231,13 @@ export function HomeScreen({
 
                         <div
                           data-testid="suggestion-primary-actions"
-                          className="mt-3 flex flex-wrap gap-2"
+                          className="mt-3 flex flex-wrap gap-1.5"
                         >
                           <Button
                             type="button"
                             variant="primary"
                             size="sm"
-                            className="flex-1 whitespace-nowrap"
+                            className="flex-1 gap-1.5 px-2.5 whitespace-nowrap"
                             onClick={() => {
                               void handleEatSelected();
                             }}
@@ -1252,7 +1252,7 @@ export function HomeScreen({
                             type="button"
                             variant="secondary"
                             size="sm"
-                            className="flex-1 whitespace-nowrap"
+                            className="flex-1 gap-1.5 px-2.5 whitespace-nowrap"
                             onClick={() => {
                               void handleShuffle();
                             }}

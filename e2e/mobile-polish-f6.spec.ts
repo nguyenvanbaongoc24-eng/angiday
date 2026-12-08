@@ -351,7 +351,7 @@ test.describe('F6 Mobile polish', () => {
       });
     });
 
-    await page.goto('/', { waitUntil: 'domcontentloaded' });
+    await page.goto('/', { waitUntil: 'networkidle' });
     await expect(page.getByTestId('header-signout-button')).toBeVisible();
     const headerBox = (await page.getByTestId('home-header').boundingBox())!;
     expect(headerBox.height).toBeLessThanOrEqual(120);
@@ -389,13 +389,17 @@ test.describe('F6 Mobile polish', () => {
     expect(hasLineClamp).toBe(false);
 
     // 6. /login email error renders directly below Email input
-    await page.goto('/login', { waitUntil: 'domcontentloaded' });
+    await page.goto('/login', { waitUntil: 'networkidle' });
     const loginEmailInput = page.getByLabel('Địa chỉ email');
     await expect(loginEmailInput).toBeVisible();
     await loginEmailInput.fill('khong-hop-le');
     await page.getByTestId('magic-link-submit').click();
     const emailErr = page.getByTestId('email-error');
     await expect(emailErr).toBeVisible();
+    await expect(loginEmailInput).toHaveAttribute('aria-invalid', 'true');
+    const errId = await emailErr.getAttribute('id');
+    expect(errId).toBeTruthy();
+    await expect(loginEmailInput).toHaveAttribute('aria-describedby', errId!);
     const emailInputBox = (await loginEmailInput.boundingBox())!;
     const emailErrBox = (await emailErr.boundingBox())!;
     expect(emailErrBox.y).toBeGreaterThanOrEqual(emailInputBox.y + emailInputBox.height - 2);
