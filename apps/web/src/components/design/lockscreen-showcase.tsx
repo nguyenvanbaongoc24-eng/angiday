@@ -109,7 +109,7 @@ export function LockscreenShowcase() {
           </h2>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <Chip tone="warn">Dữ liệu quán minh họa</Chip>
+          <Chip tone="warn">Quán mẫu xem thử</Chip>
           <Button
             variant="secondary"
             size="sm"
