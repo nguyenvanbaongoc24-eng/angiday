@@ -44,7 +44,7 @@ export function createBatchDependencies(client: SupabaseClient, vapid: VapidKeys
           : item.restaurant.distanceM >= 1000
             ? `${(item.restaurant.distanceM / 1000).toFixed(1).replace('.', ',')} km`
             : `${item.restaurant.distanceM} m`;
-      return { title: item.dish.name, body: `${item.restaurant.name} · ${distance} · ${item.reasons[0] ?? ''}`, icon: '/icons/icon-192.png', data: { suggestionId: job.id }, selection: { dishId: item.dish.id, restaurantId: item.restaurant.id, seed } };
+      return { title: item.dish.name, body: `${item.restaurant.name} · ${distance} · ${item.reasons[0] ?? ''}`, icon: '/icons/icon-192.png', data: { suggestionId: job.id, url: `/s/${job.id}` }, selection: { dishId: item.dish.id, restaurantId: item.restaurant.id, seed } };
     },
     async send(subscription, payload) { return sendWebPush(subscription, payload, vapid, options.fetcher); },
     async prune(ids) { const { error } = await client.from('push_subscriptions').delete().in('id', ids); if (error) throw new Error('Cleanup unavailable'); },

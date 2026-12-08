@@ -33,7 +33,7 @@ function loadServiceWorker() {
   return { listeners, showNotification, openWindow, matchAll, skipWaiting, claim };
 }
 
-describe('service worker push & notificationclick handlers (Issue #19)', () => {
+describe('service worker push & notificationclick handlers (Issue #19 + K1)', () => {
   it('preserves install and activate lifecycle handlers', async () => {
     const sw = loadServiceWorker();
     const waitInstall = vi.fn();
@@ -45,7 +45,7 @@ describe('service worker push & notificationclick handlers (Issue #19)', () => {
     expect(sw.claim).toHaveBeenCalledTimes(1);
   });
 
-  it('displays notification with sanitized icon and valid suggestionId on push', async () => {
+  it('displays notification with sanitized icon, suggestionId, and same-origin url on push', async () => {
     const sw = loadServiceWorker();
     let promise: Promise<unknown> | undefined;
 
@@ -55,7 +55,10 @@ describe('service worker push & notificationclick handlers (Issue #19)', () => {
           title: 'Phở bò tái nạm',
           body: 'Phở Lệ · 280 m · Trời mưa ấm bụng',
           icon: '/icons/icon-192.png',
-          data: { suggestionId: '550e8400-e29b-41d4-a716-446655440000' },
+          data: {
+            suggestionId: '550e8400-e29b-41d4-a716-446655440000',
+            url: '/s/550e8400-e29b-41d4-a716-446655440000',
+          },
         }),
       },
       waitUntil: (p: Promise<unknown>) => {
@@ -68,11 +71,14 @@ describe('service worker push & notificationclick handlers (Issue #19)', () => {
       body: 'Phở Lệ · 280 m · Trời mưa ấm bụng',
       icon: '/icons/icon-192.png',
       badge: '/icons/icon-192.png',
-      data: { suggestionId: '550e8400-e29b-41d4-a716-446655440000' },
+      data: {
+        suggestionId: '550e8400-e29b-41d4-a716-446655440000',
+        url: '/s/550e8400-e29b-41d4-a716-446655440000',
+      },
     });
   });
 
-  it('rejects external icon URLs and invalid suggestionIds in push payload', async () => {
+  it('rejects external icon URLs, cross-origin url fields, and invalid suggestionIds in push payload', async () => {
     const sw = loadServiceWorker();
     let promise: Promise<unknown> | undefined;
 
@@ -82,7 +88,10 @@ describe('service worker push & notificationclick handlers (Issue #19)', () => {
           title: 'Bún riêu cua',
           body: 'Test',
           icon: 'https://evil.example/icon.png',
-          data: { suggestionId: '../../evil' },
+          data: {
+            suggestionId: '../../evil',
+            url: 'https://evil.example/phish',
+          },
         }),
       },
       waitUntil: (p: Promise<unknown>) => {
@@ -95,11 +104,11 @@ describe('service worker push & notificationclick handlers (Issue #19)', () => {
       'Bún riêu cua',
       expect.objectContaining({
         icon: '/icons/icon-192.png',
-        data: { suggestionId: null },
+        data: { suggestionId: null, url: '/' },
       }),
     );
 
-    // Tab/control-char icon bypass attempt falls back to default icon
+    // Tab/control-char icon & protocol-relative URL bypass attempts fall back safely
     let pTab: Promise<unknown> | undefined;
     sw.listeners.get('push')?.({
       data: {
@@ -107,6 +116,7 @@ describe('service worker push & notificationclick handlers (Issue #19)', () => {
           title: 'Cơm tấm',
           body: 'Test',
           icon: '/\t/evil.example/icon.png',
+          data: { url: '//evil.example/steal' },
         }),
       },
       waitUntil: (p: Promise<unknown>) => {
@@ -116,8 +126,72 @@ describe('service worker push & notificationclick handlers (Issue #19)', () => {
     await pTab;
     expect(sw.showNotification).toHaveBeenLastCalledWith(
       'Cơm tấm',
-      expect.objectContaining({ icon: '/icons/icon-192.png' }),
+      expect.objectContaining({
+        icon: '/icons/icon-192.png',
+        data: { suggestionId: null, url: '/' },
+      }),
     );
+  });
+
+  it('navigates and focuses existing same-origin client when app is open on another route', async () => {
+    const sw = loadServiceWorker();
+    const focusNavigated = vi.fn().mockResolvedValue(undefined);
+    const navigate = vi.fn().mockResolvedValue({ focus: focusNavigated });
+    sw.matchAll.mockResolvedValueOnce([
+      {
+        url: 'https://angiday.test/',
+        navigate,
+        focus: vi.fn(),
+      },
+    ]);
+
+    let p: Promise<unknown> | undefined;
+    sw.listeners.get('notificationclick')?.({
+      notification: {
+        close: vi.fn(),
+        data: {
+          suggestionId: 'abc-123',
+          url: '/s/abc-123',
+        },
+      },
+      waitUntil: (promise: Promise<unknown>) => {
+        p = promise;
+      },
+    });
+    await p;
+
+    expect(navigate).toHaveBeenCalledWith('https://angiday.test/s/abc-123');
+    expect(focusNavigated).toHaveBeenCalledTimes(1);
+    expect(sw.openWindow).not.toHaveBeenCalled();
+  });
+
+  it('focuses existing client directly without reloading when already on target URL', async () => {
+    const sw = loadServiceWorker();
+    const focus = vi.fn().mockResolvedValue(undefined);
+    const navigate = vi.fn();
+    sw.matchAll.mockResolvedValueOnce([
+      {
+        url: 'https://angiday.test/s/abc-123',
+        navigate,
+        focus,
+      },
+    ]);
+
+    let p: Promise<unknown> | undefined;
+    sw.listeners.get('notificationclick')?.({
+      notification: {
+        close: vi.fn(),
+        data: { url: '/s/abc-123' },
+      },
+      waitUntil: (promise: Promise<unknown>) => {
+        p = promise;
+      },
+    });
+    await p;
+
+    expect(focus).toHaveBeenCalledTimes(1);
+    expect(navigate).not.toHaveBeenCalled();
+    expect(sw.openWindow).not.toHaveBeenCalled();
   });
 
   it('falls back to openWindow when client.navigate rejects on notificationclick', async () => {
@@ -134,7 +208,7 @@ describe('service worker push & notificationclick handlers (Issue #19)', () => {
     sw.listeners.get('notificationclick')?.({
       notification: {
         close: vi.fn(),
-        data: { suggestionId: 'abc-123' },
+        data: { suggestionId: 'abc-123', url: '/s/abc-123' },
       },
       waitUntil: (promise: Promise<unknown>) => {
         p = promise;
@@ -145,7 +219,7 @@ describe('service worker push & notificationclick handlers (Issue #19)', () => {
     expect(sw.openWindow).toHaveBeenCalledWith('https://angiday.test/s/abc-123');
   });
 
-  it('opens same-origin /s/{id} on notificationclick and falls back to / for invalid IDs', async () => {
+  it('opens same-origin url (/?s=... or /s/{id}) when app is closed and blocks external URLs', async () => {
     const sw = loadServiceWorker();
     const close = vi.fn();
     let p1: Promise<unknown> | undefined;
@@ -153,7 +227,10 @@ describe('service worker push & notificationclick handlers (Issue #19)', () => {
     sw.listeners.get('notificationclick')?.({
       notification: {
         close,
-        data: { suggestionId: '550e8400-e29b-41d4-a716-446655440000' },
+        data: {
+          suggestionId: '550e8400-e29b-41d4-a716-446655440000',
+          url: '/s/550e8400-e29b-41d4-a716-446655440000',
+        },
       },
       waitUntil: (p: Promise<unknown>) => {
         p1 = p;
@@ -166,11 +243,29 @@ describe('service worker push & notificationclick handlers (Issue #19)', () => {
       'https://angiday.test/s/550e8400-e29b-41d4-a716-446655440000',
     );
 
+    let pQuery: Promise<unknown> | undefined;
+    sw.listeners.get('notificationclick')?.({
+      notification: {
+        close,
+        data: { url: '/?s=550e8400-e29b-41d4-a716-446655440000' },
+      },
+      waitUntil: (p: Promise<unknown>) => {
+        pQuery = p;
+      },
+    });
+    await pQuery;
+    expect(sw.openWindow).toHaveBeenLastCalledWith(
+      'https://angiday.test/?s=550e8400-e29b-41d4-a716-446655440000',
+    );
+
     let p2: Promise<unknown> | undefined;
     sw.listeners.get('notificationclick')?.({
       notification: {
         close,
-        data: { suggestionId: '//evil.example/phish' },
+        data: {
+          url: 'https://evil.example/phish',
+          suggestionId: '//evil.example/phish',
+        },
       },
       waitUntil: (p: Promise<unknown>) => {
         p2 = p;
