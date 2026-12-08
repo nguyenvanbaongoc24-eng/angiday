@@ -69,8 +69,10 @@ export function AuthScreen({ service = localAuthService }: AuthScreenProps) {
   const [pendingEmail, setPendingEmail] = React.useState<string | null>(null);
   const [submitting, setSubmitting] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
+  const [emailError, setEmailError] = React.useState<string | null>(null);
   const toast = useToast();
   const emailId = React.useId();
+  const emailErrorId = React.useId();
 
   React.useEffect(() => {
     setSession(service.getSession());
@@ -81,12 +83,13 @@ export function AuthScreen({ service = localAuthService }: AuthScreenProps) {
     if (submitting) return;
     setSubmitting(true);
     setError(null);
+    setEmailError(null);
 
     const res = await service.requestMagicLink(email);
     setSubmitting(false);
 
     if (!res.ok) {
-      setError(formatMagicLinkError(res.errorMessage));
+      setEmailError(formatMagicLinkError(res.errorMessage));
       return;
     }
 
@@ -98,6 +101,7 @@ export function AuthScreen({ service = localAuthService }: AuthScreenProps) {
     if (submitting) return;
     setSubmitting(true);
     setError(null);
+    setEmailError(null);
 
     const res = await service.signInWithGoogle();
     setSubmitting(false);
@@ -288,10 +292,27 @@ export function AuthScreen({ service = localAuthService }: AuthScreenProps) {
                           type="email"
                           autoComplete="email"
                           value={email}
-                          onChange={(e) => setEmail(e.target.value)}
+                          aria-invalid={Boolean(emailError)}
+                          aria-describedby={emailError ? emailErrorId : undefined}
+                          onChange={(e) => {
+                            setEmail(e.target.value);
+                            if (emailError) setEmailError(null);
+                          }}
                           placeholder="ban@email.com"
-                          className="min-h-[44px] w-full rounded-xl border border-line bg-bg-2 px-3 py-2 text-sm text-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+                          className={`min-h-[44px] w-full rounded-xl border bg-bg-2 px-3 py-2 text-sm text-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent ${
+                            emailError ? 'border-bad' : 'border-line'
+                          }`}
                         />
+                        {emailError ? (
+                          <p
+                            id={emailErrorId}
+                            role="alert"
+                            data-testid="email-error"
+                            className="rounded-xl border border-bad/40 bg-bad/10 px-3 py-2 text-xs text-bad"
+                          >
+                            {emailError}
+                          </p>
+                        ) : null}
                       </div>
 
                       <Button

@@ -10,6 +10,7 @@ import { INITIAL_HISTORY, SEED_DISHES } from './mock-dishes';
 import {
   DEFAULT_MIN_REVIEWS,
   formatDistance,
+  getVietnamMeal,
   realSuggestionEngine,
 } from './real-engine';
 
@@ -110,5 +111,14 @@ describe('realSuggestionEngine (@angiday/engine adapter, A4.1)', () => {
     expect(formatDistance(null)).toBe('Chưa có khoảng cách');
     expect(formatDistance(350)).toBe('350 m');
     expect(formatDistance(1250)).toBe('1,3 km');
+  });
+
+  it('picks default meal from Vietnam time (UTC+7: <10h sang, 10h-15h trua, >=15h toi)', () => {
+    expect(getVietnamMeal(new Date('2026-12-07T17:00:00Z'))).toBe('sang'); // 00:00 VN
+    expect(getVietnamMeal(new Date('2026-12-07T02:59:59Z'))).toBe('sang'); // 09:59 VN
+    expect(getVietnamMeal(new Date('2026-12-07T03:00:00Z'))).toBe('trua'); // 10:00 VN
+    expect(getVietnamMeal(new Date('2026-12-07T07:59:59Z'))).toBe('trua'); // 14:59 VN
+    expect(getVietnamMeal(new Date('2026-12-07T08:00:00Z'))).toBe('toi'); // 15:00 VN
+    expect(getVietnamMeal(new Date('2026-12-07T16:59:59Z'))).toBe('toi'); // 23:59 VN
   });
 });
