@@ -101,6 +101,27 @@ describe('T3 restaurants-to-sql idempotent upsert generator', () => {
       { encoding: 'utf8' },
     );
     expect(cliOut).toBe(sql);
+
+    // K2: allows /dishes/... and Supabase Storage public bucket URLs, rejects random hotlinks
+    const customSql = generateDishesUpsertSql({
+      dishes: [
+        { ...seed.dishes[0], image_url: '/dishes/phobo.webp' },
+        {
+          ...seed.dishes[1],
+          image_url:
+            'https://hdhvmnzrylorpetkxysa.supabase.co/storage/v1/object/public/dishes/chaosuon.webp',
+        },
+      ],
+    });
+    expect(customSql).toContain("'/dishes/phobo.webp'");
+    expect(customSql).toContain(
+      "'https://hdhvmnzrylorpetkxysa.supabase.co/storage/v1/object/public/dishes/chaosuon.webp'",
+    );
+    expect(() =>
+      generateDishesUpsertSql({
+        dishes: [{ ...seed.dishes[0], image_url: 'https://random-web.example/pho.jpg' }],
+      }),
+    ).toThrow(/không hotlink/i);
   });
 
   it('generates 21 placeholder demo restaurants + dish_restaurants via --demo-restaurants', () => {

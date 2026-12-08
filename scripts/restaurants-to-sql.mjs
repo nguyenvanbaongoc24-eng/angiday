@@ -35,6 +35,28 @@ function demoSlugForDish(dishId) {
   return `demo-${clean}`;
 }
 
+const LOCAL_DISH_IMAGE_RE = /^\/dishes\/[A-Za-z0-9._/-]+$/;
+const SUPABASE_STORAGE_IMAGE_RE =
+  /^https:\/\/[a-z0-9-]+\.supabase\.co\/storage\/v1\/object\/public\/[A-Za-z0-9._/%-]+$/;
+
+function validateDishImageUrl(raw, dishId) {
+  if (raw === undefined || raw === null || raw === '') return null;
+  if (typeof raw !== 'string') {
+    throw new Error(`image_url không hợp lệ cho món "${dishId}".`);
+  }
+  const trimmed = raw.trim();
+  if (
+    trimmed.includes('..') ||
+    trimmed.includes('\\') ||
+    (!LOCAL_DISH_IMAGE_RE.test(trimmed) && !SUPABASE_STORAGE_IMAGE_RE.test(trimmed))
+  ) {
+    throw new Error(
+      `image_url cho món "${dishId}" chỉ chấp nhận /dishes/... hoặc Supabase Storage public bucket (không hotlink web ngoài).`,
+    );
+  }
+  return trimmed;
+}
+
 /**
  * Generates an idempotent PostgreSQL upsert script for `public.dishes`
  * from `data/dishes.seed.json`.
@@ -54,16 +76,19 @@ export function generateDishesUpsertSql(seedData) {
 
   for (const d of dishes) {
     const illustrationJson = JSON.stringify(d.illustration ?? {});
+    const imageUrl = validateDishImageUrl(d.image_url, d.id);
+    const imageUrlSql = imageUrl ? sqlString(imageUrl) : 'NULL';
     lines.push(
-      `insert into public.dishes (id, name, meals, temp, is_veg, avoid_tags, illustration)`,
-      `values (${sqlString(d.id)}, ${sqlString(d.name)}, ${sqlTextArray(d.meals)}, ${sqlString(d.temp)}, ${d.is_veg ? 'true' : 'false'}, ${sqlTextArray(d.avoid_tags)}, ${sqlString(illustrationJson)}::jsonb)`,
+      `insert into public.dishes (id, name, meals, temp, is_veg, avoid_tags, illustration, image_url)`,
+      `values (${sqlString(d.id)}, ${sqlString(d.name)}, ${sqlTextArray(d.meals)}, ${sqlString(d.temp)}, ${d.is_veg ? 'true' : 'false'}, ${sqlTextArray(d.avoid_tags)}, ${sqlString(illustrationJson)}::jsonb, ${imageUrlSql})`,
       `on conflict (id) do update set`,
       `  name = excluded.name,`,
       `  meals = excluded.meals,`,
       `  temp = excluded.temp,`,
       `  is_veg = excluded.is_veg,`,
       `  avoid_tags = excluded.avoid_tags,`,
-      `  illustration = excluded.illustration;`,
+      `  illustration = excluded.illustration,`,
+      `  image_url = excluded.image_url;`,
       '',
     );
   }

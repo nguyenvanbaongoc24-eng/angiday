@@ -62,6 +62,7 @@ import {
   type SegmentedOption,
 } from '../ui';
 import { CandidateRanking } from './candidate-ranking';
+import { DishVisual } from './dish-visual';
 import {
   buildMapDirections,
   type AvoidTag,
@@ -493,12 +494,15 @@ export function HomeScreen({
         const catalogDish = dishById.get(liveSuggestion.dish.id);
         const dir = liveSuggestion.directions ?? liveSuggestion.maps;
         return {
+          dishId: liveSuggestion.dish.id,
           dishName: liveSuggestion.dish.name,
           illustration:
             catalogDish?.illustration ??
             dishes[0]?.illustration ??
             FALLBACK_ILLUSTRATION,
+          imageUrl: liveSuggestion.dish.imageUrl ?? null,
           isHot: catalogDish ? catalogDish.temp === 'nong' : false,
+          isVeg: catalogDish ? catalogDish.veg : false,
           mealLabel: mealInfo.label,
           mealTime,
           restaurantName: liveSuggestion.restaurant.name,
@@ -517,9 +521,12 @@ export function HomeScreen({
       if (!demoSelected || !demoSelectedUiDish) return null;
       const { restaurant } = demoSelectedUiDish;
       return {
+        dishId: demoSelectedUiDish.id,
         dishName: demoSelectedUiDish.name,
         illustration: demoSelectedUiDish.illustration,
+        imageUrl: null,
         isHot: demoSelectedUiDish.temp === 'nong',
+        isVeg: demoSelectedUiDish.veg,
         mealLabel: mealInfo.label,
         mealTime,
         restaurantName: restaurant.name,
@@ -1137,6 +1144,16 @@ export function HomeScreen({
                         data-testid="current-suggestion"
                         className="rounded-2xl border border-accent/35 bg-surface-2/70 p-4"
                       >
+                        <div className="mb-3 h-36 w-full overflow-hidden rounded-xl border border-line/70">
+                          <DishVisual
+                            name={notificationSuggestion.dishName}
+                            dishId={notificationSuggestion.dishId}
+                            illustration={notificationSuggestion.illustration}
+                            imageUrl={notificationSuggestion.imageUrl}
+                            isHot={notificationSuggestion.isHot}
+                            isVeg={notificationSuggestion.isVeg}
+                          />
+                        </div>
                         <div className="flex flex-wrap items-start justify-between gap-3">
                           <div className="space-y-1">
                             <div className="flex flex-wrap items-center gap-2">

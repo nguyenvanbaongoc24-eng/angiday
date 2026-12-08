@@ -30,6 +30,7 @@ export interface ApiSuggestion {
   dish: {
     id: string;
     name: string;
+    imageUrl?: string | null;
   };
   restaurant: ApiSuggestionRestaurant;
   reasons: string[];

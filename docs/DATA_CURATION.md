@@ -123,3 +123,6 @@ pnpm data:sql --remove-placeholders --stdout
 node scripts/restaurants-to-seed.mjs --in=data/restaurants.csv --out=data/curated.seed.json
 ```
 Script chỉ chạy khi file CSV đầu vào vượt qua `data:check` với 0 lỗi.
+
+### Ảnh món ăn trong ứng dụng (`dishes.image_url`)
+Xem hướng dẫn thêm ảnh món ăn (chỉ dùng ảnh chủ sản phẩm cung cấp tại `apps/web/public/dishes/` hoặc Supabase Storage gói miễn phí, không hotlink web ngoài) tại [DISH_IMAGES.md](DISH_IMAGES.md).

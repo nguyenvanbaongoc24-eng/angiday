@@ -92,4 +92,15 @@ describe('suggestion service', () => {
     const service = createSuggestionService({ repository: { load: vi.fn().mockResolvedValue(data), save: vi.fn() }, weather: { get: vi.fn().mockResolvedValue({ weather: 'mat', temperature: 28, fallback: false }) }, now: () => new Date('2025-01-29T05:00:00Z') });
     expect((await service.get('u', 'trua')).suggestion).toBeNull();
   });
+  it('returns dish.imageUrl when present and null when absent (K2)', async () => {
+    const data = sample();
+    data.dishes = [{ ...data.dishes[0], imageUrl: '/dishes/phobo.webp' }];
+    const service = createSuggestionService({ repository: { load: vi.fn().mockResolvedValue(data), save: vi.fn() }, weather: { get: vi.fn().mockResolvedValue({ weather: 'mat', temperature: 28, fallback: false }) }, now: () => new Date('2025-01-29T05:00:00Z') });
+    const withImg = await service.get('u', 'trua');
+    expect(withImg.suggestion?.dish.imageUrl).toBe('/dishes/phobo.webp');
+
+    data.dishes = [{ ...data.dishes[0], imageUrl: null }];
+    const withoutImg = await service.get('u', 'trua');
+    expect(withoutImg.suggestion?.dish.imageUrl).toBeNull();
+  });
 });
