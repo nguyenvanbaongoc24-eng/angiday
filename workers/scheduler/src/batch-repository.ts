@@ -7,7 +7,7 @@ import { sendWebPush } from './push';
 import type { VapidKeys } from '@block65/webcrypto-web-push';
 import type { BatchDependencies, BatchJob, BatchResult } from './batch';
 
-interface ClaimedJob extends BatchJob { claimToken: string; userId: string; meal: Meal; localDate: string; anchor: { name: string; lat: number; lng: number }; settings: SuggestionData['settings']; selection: SuggestionData['selection']; history: { id: string; eatenAt: string }[] }
+interface ClaimedJob extends BatchJob { claimToken: string; userId: string; meal: Meal; localDate: string; anchor: { name: string; lat: number; lng: number }; settings: SuggestionData['settings']; selection: SuggestionData['selection']; history: { id: string; eatenAt: string }[]; blacklistRestaurantIds?: string[] }
 interface Catalog { dishes: { id: string; name: string; meals: Meal[]; temp: DishTemperature; is_veg: boolean; avoid_tags: AvoidTag[] }[]; restaurants: { id: string; name: string; rating: number; review_count: number | null; lat: number | null; lng: number | null; verified_at: string | null; is_placeholder: boolean; is_hidden?: boolean }[]; links: { dish_id: string; restaurant_id: string }[] }
 export function createBatchDependencies(client: SupabaseClient, vapid: VapidKeys, options: { fetcher?: typeof fetch; now?: () => number } = {}): BatchDependencies {
   let catalog: Catalog = { dishes: [], restaurants: [], links: [] }; const tokens = new Map<string, string>();
@@ -27,6 +27,7 @@ export function createBatchDependencies(client: SupabaseClient, vapid: VapidKeys
       const history = job.history.map(h => ({ id: h.id, ago: Math.floor((Date.parse(`${job.localDate}T00:00:00Z`) - Date.parse(`${new Date(new Date(h.eatenAt).getTime() + 7 * 3_600_000).toISOString().slice(0, 10)}T00:00:00Z`)) / 86_400_000) })).filter(h => h.ago >= 0);
       const data: SuggestionData = {
         anchor: { name: job.anchor.name, lat: Number(job.anchor.lat), lng: Number(job.anchor.lng) }, settings: job.settings, history, selection: job.selection,
+        blacklistRestaurantIds: Array.isArray(job.blacklistRestaurantIds) ? job.blacklistRestaurantIds : [],
         dishes: catalog.dishes.map(d => ({ id: d.id, name: d.name, meals: d.meals, temp: d.temp, veg: d.is_veg, avoid: d.avoid_tags })),
         restaurants: catalog.restaurants.map(r => ({ id: r.id, name: r.name, rating: Number(r.rating), reviewCount: r.review_count, lat: r.lat === null ? null : Number(r.lat), lng: r.lng === null ? null : Number(r.lng), verified: !r.is_placeholder && !!r.verified_at, isPlaceholder: r.is_placeholder, isHidden: Boolean(r.is_hidden) })),
         links: catalog.links.map(l => ({ dishId: l.dish_id, restaurantId: l.restaurant_id })),
