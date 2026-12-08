@@ -228,7 +228,7 @@ export function NotificationCard({
             className="inline-flex min-h-[44px] flex-1 items-center justify-center px-2.5 py-2 text-center text-[11px] font-medium"
           >
             {suggestion.isPlaceholder
-              ? 'Chưa có bản đồ quán (dữ liệu mẫu)'
+              ? 'Quán mẫu, chưa có bản đồ'
               : 'Quán chưa có tọa độ bản đồ'}
           </span>
         )}

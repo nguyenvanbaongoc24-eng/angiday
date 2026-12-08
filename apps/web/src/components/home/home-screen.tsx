@@ -508,7 +508,11 @@ export function HomeScreen({
           restaurantName: liveSuggestion.restaurant.name,
           rating: liveSuggestion.restaurant.rating,
           reviewCount: liveSuggestion.restaurant.reviewCount ?? 0,
-          distanceText: formatDistance(liveSuggestion.restaurant.distanceM),
+          distanceText: liveSuggestion.restaurant.is_placeholder
+            ? 'Quán mẫu, chưa có bản đồ'
+            : liveSuggestion.restaurant.distanceM === null
+              ? 'Quán chưa có tọa độ bản đồ'
+              : formatDistance(liveSuggestion.restaurant.distanceM),
           anchorName,
           shortReason:
             liveSuggestion.reasons[0] ?? 'Phù hợp với cài đặt của bạn',
@@ -1202,7 +1206,9 @@ export function HomeScreen({
                                 />
                                 {displayDistanceM !== null
                                   ? `${formatDistance(displayDistanceM)} từ ${anchorName}`
-                                  : `${formatDistance(null)} · ${anchorName}`}
+                                  : activeIsPlaceholder
+                                    ? 'Quán mẫu, chưa có bản đồ'
+                                    : 'Quán chưa có tọa độ bản đồ'}
                               </span>
                             </p>
                           </div>
@@ -1244,7 +1250,7 @@ export function HomeScreen({
                                 aria-hidden="true"
                               />
                               {activeIsPlaceholder
-                                ? 'Chưa có bản đồ quán (dữ liệu mẫu)'
+                                ? 'Quán mẫu, chưa có bản đồ'
                                 : 'Quán chưa có tọa độ bản đồ'}
                             </span>
                           )}
