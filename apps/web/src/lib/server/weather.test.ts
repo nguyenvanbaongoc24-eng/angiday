@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { createWeatherService } from './weather';
+import { classifyWeather, createWeatherService } from './weather';
 
 describe('weather quota', () => {
   it('uses the fallback without fetching when the global budget is exhausted', async () => {
@@ -62,5 +62,46 @@ describe('Open-Meteo weather service', () => {
     const fetcher = vi.fn().mockImplementation(() => new Promise(() => {}));
     const service = createWeatherService({ fetcher, timeoutMs: 10 });
     expect((await service.get(1, 1)).fallback).toBe(true);
+  });
+
+  it('requests current precipitation and avoids false rain alerts on sunny/cloudy trace drizzle (K4)', async () => {
+    const fetcher = vi.fn().mockResolvedValue(
+      new Response(
+        JSON.stringify({ current: { weather_code: 80, temperature_2m: 29.8, precipitation: 0.1 } }),
+        { status: 200 },
+      ),
+    );
+    const service = createWeatherService({ fetcher });
+    const res = await service.get(10.776, 106.701);
+    expect(res).toEqual({ weather: 'mat', temperature: 29.8, fallback: false });
+    const calledUrl = String(fetcher.mock.calls[0]?.[0]);
+    expect(calledUrl).toContain('precipitation');
+  });
+});
+
+describe('classifyWeather with actual precipitation (K4)', () => {
+  it('classifies sunny and partly cloudy weather accurately', () => {
+    expect(classifyWeather(0, 34, 0)).toEqual({ weather: 'nong', temperature: 34, fallback: false });
+    expect(classifyWeather(2, 32, 0)).toEqual({ weather: 'nong', temperature: 32, fallback: false });
+    expect(classifyWeather(2, 29.8, 0)).toEqual({ weather: 'mat', temperature: 29.8, fallback: false });
+    expect(classifyWeather(3, 28, 0.2)).toEqual({ weather: 'mat', temperature: 28, fallback: false });
+  });
+
+  it('ignores trace light drizzle/shower codes (< 0.5mm) that caused false "Trời mưa 29.8°C" alerts', () => {
+    expect(classifyWeather(51, 29.8, 0)).toEqual({ weather: 'mat', temperature: 29.8, fallback: false });
+    expect(classifyWeather(53, 29.8, 0.2)).toEqual({ weather: 'mat', temperature: 29.8, fallback: false });
+    expect(classifyWeather(61, 29.8, 0.4)).toEqual({ weather: 'mat', temperature: 29.8, fallback: false });
+    expect(classifyWeather(80, 29.8, 0.0)).toEqual({ weather: 'mat', temperature: 29.8, fallback: false });
+    expect(classifyWeather(80, 33.5, 0.1)).toEqual({ weather: 'nong', temperature: 33.5, fallback: false });
+  });
+
+  it('classifies real light rain (>= 0.5mm), heavy rain (>= 0.2mm), thunderstorms, and cloudy downpours (>= 1.0mm) as mua', () => {
+    expect(classifyWeather(61, 27, 0.5)).toEqual({ weather: 'mua', temperature: 27, fallback: false });
+    expect(classifyWeather(80, 28, 0.8)).toEqual({ weather: 'mua', temperature: 28, fallback: false });
+    expect(classifyWeather(65, 24, 5.2)).toEqual({ weather: 'mua', temperature: 24, fallback: false });
+    expect(classifyWeather(82, 25, 3.0)).toEqual({ weather: 'mua', temperature: 25, fallback: false });
+    expect(classifyWeather(81, 30, 0.0)).toEqual({ weather: 'mat', temperature: 30, fallback: false });
+    expect(classifyWeather(95, 26, 0.0)).toEqual({ weather: 'mua', temperature: 26, fallback: false });
+    expect(classifyWeather(3, 28, 1.2)).toEqual({ weather: 'mua', temperature: 28, fallback: false });
   });
 });

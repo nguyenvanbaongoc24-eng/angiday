@@ -21,7 +21,7 @@ export async function loadBatchWeather(jobs: BatchJob[], rpc: Rpc, fetcher: type
     for (const cell of cached) values.set(key(cell), { weather: cell.category, temperature: cell.temperature, fallback: false });
     if (missing.length) {
       const url = new URL('https://api.open-meteo.com/v1/forecast');
-      url.search = new URLSearchParams({ latitude: missing.map(c => c.lat.toFixed(3)).join(','), longitude: missing.map(c => c.lng.toFixed(3)).join(','), current: 'temperature_2m,weather_code' }).toString();
+      url.search = new URLSearchParams({ latitude: missing.map(c => c.lat.toFixed(3)).join(','), longitude: missing.map(c => c.lng.toFixed(3)).join(','), current: 'temperature_2m,weather_code,precipitation' }).toString();
       const controller = new AbortController(), timer = setTimeout(() => controller.abort(), 5000);
       try {
         const response = await fetcher(url, { signal: controller.signal }); if (!response.ok) throw new Error('Weather unavailable');
@@ -30,7 +30,7 @@ export async function loadBatchWeather(jobs: BatchJob[], rpc: Rpc, fetcher: type
         const toStore: (Cell & { category: string; temperature: number | null })[] = [];
         locations.forEach((location, i) => {
           const current = location && typeof location === 'object' ? (location as { current?: Record<string, unknown> }).current : undefined;
-          const weather = classifyWeather(current?.weather_code, current?.temperature_2m);
+          const weather = classifyWeather(current?.weather_code, current?.temperature_2m, current?.precipitation);
           if (!weather.fallback) { values.set(key(missing[i]), weather); toStore.push({ ...missing[i], category: weather.weather, temperature: weather.temperature }); }
         });
         if (toStore.length) await rpc('store_weather_batch', { p_values: toStore });
