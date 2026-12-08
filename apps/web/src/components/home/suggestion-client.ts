@@ -30,6 +30,7 @@ export interface ApiSuggestion {
   dish: {
     id: string;
     name: string;
+    imageUrl?: string | null;
   };
   restaurant: ApiSuggestionRestaurant;
   reasons: string[];
@@ -215,7 +216,11 @@ export function parseSuggestionPayload(raw: unknown): ApiSuggestionPayload {
   return {
     suggestion: {
       ...(id ? { id } : {}),
-      dish: { id: dish.id, name: dish.name },
+      dish: {
+        id: dish.id,
+        name: dish.name,
+        imageUrl: typeof dish.imageUrl === 'string' ? dish.imageUrl : null,
+      },
       restaurant: {
         id: restaurant.id,
         name: restaurant.name,

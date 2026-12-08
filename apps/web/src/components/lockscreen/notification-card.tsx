@@ -6,13 +6,17 @@ import type {
   LockscreenThemeTokens,
   NotificationLayout,
 } from '../../theme/lockscreen';
+import { DishVisual } from '../home/dish-visual';
 import { cn } from '../ui/cn';
-import { DishArt, type DishIllustrationData } from './dish-art';
+import type { DishIllustrationData } from './dish-art';
 
 export interface NotificationSuggestion {
+  dishId?: string;
   dishName: string;
   illustration: DishIllustrationData;
+  imageUrl?: string | null;
   isHot?: boolean;
+  isVeg?: boolean;
   mealLabel: string;
   mealTime: string;
   restaurantName: string;
@@ -131,10 +135,14 @@ export function NotificationCard({
           )}
           style={{ borderRadius: `${innerRadius}px` }}
         >
-          <DishArt
+          <DishVisual
             name={suggestion.dishName}
+            dishId={suggestion.dishId}
             illustration={suggestion.illustration}
+            imageUrl={suggestion.imageUrl}
             isHot={suggestion.isHot}
+            isVeg={suggestion.isVeg}
+            compact={isCompact}
           />
           {!isCompact ? (
             <span

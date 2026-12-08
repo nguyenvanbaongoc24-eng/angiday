@@ -562,4 +562,136 @@ test.describe('F2 Home screen connected to real suggestion APIs', () => {
       'Quán chưa có tọa độ bản đồ',
     );
   });
+
+  test('K2: renders app-styled placeholder for null/hotlink/404 and renders safe /dishes/ image', async ({
+    page,
+    context,
+  }) => {
+    await setMockSupabaseSession(context, HOME_API_SESSION);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.route('**/api/settings', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify(COMPLETED_SETTINGS_PAYLOAD),
+      });
+    });
+
+    const externalImageRequests: string[] = [];
+    page.on('request', (req) => {
+      if (req.url().includes('random-web.example')) {
+        externalImageRequests.push(req.url());
+      }
+    });
+
+    // 1. Null imageUrl -> styled placeholder
+    await page.route('**/api/suggestion?*', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          suggestion: {
+            ...VERIFIED_SUGGESTION.suggestion,
+            dish: { id: 'phobo', name: 'Phở bò tái nạm', imageUrl: null },
+          },
+          weather: VERIFIED_SUGGESTION.weather,
+        }),
+      });
+    });
+
+    await page.goto('/', { waitUntil: 'networkidle' });
+    const card = page.getByTestId('current-suggestion');
+    await expect(card.getByTestId('dish-visual-placeholder')).toBeVisible();
+    await expect(card.getByTestId('dish-visual-photo')).toHaveCount(0);
+
+    // 2. Untrusted external hotlink -> blocked with zero outbound requests
+    await page.unroute('**/api/suggestion?*');
+    await page.route('**/api/suggestion?*', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          suggestion: {
+            ...VERIFIED_SUGGESTION.suggestion,
+            dish: {
+              id: 'phobo',
+              name: 'Phở bò tái nạm',
+              imageUrl: 'https://random-web.example/hotlink.jpg',
+            },
+          },
+          weather: VERIFIED_SUGGESTION.weather,
+        }),
+      });
+    });
+
+    await page.goto('/', { waitUntil: 'networkidle' });
+    await expect(card.getByTestId('dish-visual-placeholder')).toBeVisible();
+    await expect(card.getByTestId('dish-visual-photo')).toHaveCount(0);
+    expect(externalImageRequests).toEqual([]);
+
+    // 3. Safe local /dishes/ path renders <img> with proper alt and decoded image
+    await page.route('**/dishes/phobo.webp', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'image/png',
+        body: Buffer.from(
+          'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=',
+          'base64',
+        ),
+      });
+    });
+    await page.unroute('**/api/suggestion?*');
+    await page.route('**/api/suggestion?*', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          suggestion: {
+            ...VERIFIED_SUGGESTION.suggestion,
+            dish: {
+              id: 'phobo',
+              name: 'Phở bò tái nạm',
+              imageUrl: '/dishes/phobo.webp',
+            },
+          },
+          weather: VERIFIED_SUGGESTION.weather,
+        }),
+      });
+    });
+
+    await page.goto('/', { waitUntil: 'networkidle' });
+    const photoBox = card.getByTestId('dish-visual-photo');
+    await expect(photoBox).toBeVisible();
+    const img = photoBox.locator('img');
+    await expect(img).toHaveAttribute('src', '/dishes/phobo.webp');
+    await expect(img).toHaveAttribute('alt', 'Ảnh món Phở bò tái nạm');
+    expect(await img.evaluate((el: HTMLImageElement) => el.naturalWidth)).toBeGreaterThan(0);
+
+    // 4. Missing local image (404) falls back cleanly via onError to placeholder
+    await page.route('**/dishes/missing.webp', async (route) => {
+      await route.fulfill({ status: 404, body: 'Not found' });
+    });
+    await page.unroute('**/api/suggestion?*');
+    await page.route('**/api/suggestion?*', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          suggestion: {
+            ...VERIFIED_SUGGESTION.suggestion,
+            dish: {
+              id: 'phobo',
+              name: 'Phở bò tái nạm',
+              imageUrl: '/dishes/missing.webp',
+            },
+          },
+          weather: VERIFIED_SUGGESTION.weather,
+        }),
+      });
+    });
+
+    await page.goto('/', { waitUntil: 'networkidle' });
+    await expect(card.getByTestId('dish-visual-placeholder')).toBeVisible();
+    await expect(card.getByTestId('dish-visual-photo')).toHaveCount(0);
+  });
 });

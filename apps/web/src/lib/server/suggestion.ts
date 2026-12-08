@@ -2,7 +2,7 @@ import { evaluate, getLunarDay, pick, reasonsFor, shuffle, suggestionSeed } from
 import type { Context, Dish, Meal } from '@angiday/engine';
 import type { WeatherResult } from './weather';
 
-type DishData = Omit<Dish, 'restaurant'>;
+type DishData = Omit<Dish, 'restaurant'> & { imageUrl?: string | null };
 interface RestaurantData { id: string; name: string; rating: number; reviewCount: number | null; lat: number | null; lng: number | null; verified: boolean; isPlaceholder: boolean; isHidden?: boolean }
 interface Selection { dishId: string; restaurantId: string; seed: number }
 export interface SuggestionData {
@@ -50,9 +50,10 @@ export function createSuggestionService({ repository, weather, now = () => new D
       if (current) await repository.save(userId, meal, day, { dishId: current.d.id, restaurantId: chosenRestaurants.get(current.d.id)!.id, seed });
     }
     if (!current) return { suggestion: null, weather: { category: forecast.weather, temperatureC: forecast.temperature, fallback: forecast.fallback } };
+    const dishImageById = new Map(data.dishes.map(d => [d.id, d.imageUrl ?? null]));
     const restaurant = chosenRestaurants.get(current.d.id)!;
     const directions = !restaurant.isPlaceholder && restaurant.lat !== null && restaurant.lng !== null ? { google: `https://www.google.com/maps/dir/?api=1&destination=${restaurant.lat},${restaurant.lng}`, apple: `https://maps.apple.com/?daddr=${restaurant.lat},${restaurant.lng}` } : null;
-    return { suggestion: { dish: { id: current.d.id, name: current.d.name }, restaurant: { id: restaurant.id, name: restaurant.isPlaceholder ? `Quán minh họa: ${restaurant.name}` : restaurant.name, rating: restaurant.rating, reviewCount: restaurant.reviewCount, distanceM: current.d.restaurant.distanceM, is_placeholder: restaurant.isPlaceholder }, reasons: reasonsFor(current, ctx), directions, maps: directions }, weather: { category: forecast.weather, temperatureC: forecast.temperature, fallback: forecast.fallback } };
+    return { suggestion: { dish: { id: current.d.id, name: current.d.name, imageUrl: dishImageById.get(current.d.id) ?? null }, restaurant: { id: restaurant.id, name: restaurant.isPlaceholder ? `Quán minh họa: ${restaurant.name}` : restaurant.name, rating: restaurant.rating, reviewCount: restaurant.reviewCount, distanceM: current.d.restaurant.distanceM, is_placeholder: restaurant.isPlaceholder }, reasons: reasonsFor(current, ctx), directions, maps: directions }, weather: { category: forecast.weather, temperatureC: forecast.temperature, fallback: forecast.fallback } };
   }
   return { get: (userId: string, meal: Meal) => generate(userId, meal, false), getForDate: (userId: string, meal: Meal, day: string) => generate(userId, meal, false, day), shuffle: (userId: string, meal: Meal) => generate(userId, meal, true) };
 }
