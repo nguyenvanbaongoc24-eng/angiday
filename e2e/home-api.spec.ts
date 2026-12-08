@@ -697,8 +697,9 @@ test.describe('F2 Home screen connected to real suggestion APIs', () => {
 
   test('L3: displays transparent weather source in suggestion card and hides it when weather is unavailable', async ({
     page,
+    context,
   }) => {
-    await setMockSupabaseSession(page);
+    await setMockSupabaseSession(context);
     await page.route('**/api/settings', async (route) => {
       await route.fulfill({
         status: 200,
